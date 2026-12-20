@@ -44,7 +44,7 @@ function transform(html, page){
   // App-only extras (back to Home, small text changes).
   [out, n] = swap(out, '</head>', '<link rel="stylesheet" href="/app-shell.css">\n</head>');
   if(!n) throw new Error(`${page}: </head> not found`);
-  [out, n] = swap(out, '</body>', '<script src="/app-shell.js"></script>\n</body>');
+  [out, n] = swap(out, '</body>', '<script src="/lib/capacitor.js"></script>\n<script src="/app-shell.js"></script>\n</body>');
   if(!n) throw new Error(`${page}: </body> not found`);
   return out;
 }
@@ -69,6 +69,7 @@ function build(){
     fs.writeFileSync(path.join(dir, 'index.html'), transform(fs.readFileSync(path.join(SOURCES, app, 'index.html'), 'utf8'), app));
   }
   fs.copyFileSync(path.join(ROOT, 'node_modules/@supabase/supabase-js/dist/umd/supabase.js'), path.join(OUT, 'lib/supabase.js'));
+  fs.copyFileSync(path.join(ROOT, 'node_modules/@capacitor/core/dist/capacitor.js'), path.join(OUT, 'lib/capacitor.js'));
   for(const f of fs.readdirSync(path.join(ROOT, 'web'))) fs.copyFileSync(path.join(ROOT, 'web', f), path.join(OUT, f));
   console.log(`Built ${OUT} from ${SOURCES}`);
 }

@@ -34,3 +34,49 @@
     if(out) out.textContent = 'Log out';
   }
 })();
+
+// ---------- WIDGETS ----------
+// When logged in, register this phone for the home screen widgets and give
+// them its widget key, so they can fetch your data on their own. Logging
+// out clears it from the widgets.
+(function(){
+  const cap = window.capacitorExports;
+  if(!cap || !cap.Capacitor || !cap.Capacitor.isNativePlatform()) return;
+  if(typeof sb === 'undefined' || !sb) return;
+  const WidgetBridge = cap.registerPlugin('WidgetBridge');
+  const SUPABASE = 'https://hiaqlvjsbxhiqgxkyclt.supabase.co';
+  const PUBLIC_KEY = 'sb_publishable_Yge5Ho0X4NPg6UK4aEfcgw_XJhN3Mpa';
+
+  function newKey(){
+    const bytes = new Uint8Array(32);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  }
+  async function sync(session){
+    try{
+      if(!session || !session.user){ await WidgetBridge.clear(); return; }
+      let key = localStorage.getItem('hsWidgetKey');
+      if(!key || localStorage.getItem('hsWidgetUser') !== session.user.id){
+        key = newKey();
+        const { error } = await sb.from('homestead_devices').insert({ widget_key: key });
+        if(error){ console.warn('Widgets not set up yet:', error.message); return; }
+        localStorage.setItem('hsWidgetKey', key);
+        localStorage.setItem('hsWidgetUser', session.user.id);
+      }
+      await WidgetBridge.setKey({ key, url: SUPABASE, anonKey: PUBLIC_KEY });
+    } catch(e){ console.warn('Widget sync failed', e); }
+  }
+  // One at a time, so a page load and a login can't register twice.
+  let queue = Promise.resolve();
+  const enqueue = session => { queue = queue.then(() => sync(session)); };
+
+  sb.auth.getSession().then(r => enqueue(r.data && r.data.session));
+  // Deferred: other Supabase calls inside this callback can deadlock it.
+  sb.auth.onAuthStateChange((event, session) => {
+    if(event === 'SIGNED_IN' || event === 'SIGNED_OUT') setTimeout(() => enqueue(session), 0);
+  });
+  // Leaving the app: refresh the widgets so they show any changes just made.
+  document.addEventListener('visibilitychange', () => {
+    if(document.hidden) WidgetBridge.reload().catch(() => {});
+  });
+})();

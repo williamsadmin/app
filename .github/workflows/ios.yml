@@ -22,21 +22,21 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       # The five websites that go inside the app.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: { repository: williamsadmin/home, path: sources/home }
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: { repository: williamsadmin/keeper, ref: main, path: sources/keeper }
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: { repository: williamsadmin/fuel, path: sources/fuel }
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: { repository: williamsadmin/todo, path: sources/todo }
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: { repository: williamsadmin/gift, path: sources/gift }
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm }
 
       - name: Use the newest Xcode
