@@ -1,0 +1,66 @@
+# Builds the Homestead iPhone app on GitHub's Mac machines.
+#
+# For now it only checks the app compiles (for the iPhone simulator, no
+# signing). Once the Apple Developer account is ready, a second job will
+# sign it and upload it to TestFlight.
+#
+# Runs on every push here, and can be run by hand (Actions → iOS build →
+# Run workflow) to pick up changes made in the website repos.
+name: iOS build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ios-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      # The five websites that go inside the app.
+      - uses: actions/checkout@v4
+        with: { repository: williamsadmin/home, path: sources/home }
+      - uses: actions/checkout@v4
+        with: { repository: williamsadmin/keeper, ref: main, path: sources/keeper }
+      - uses: actions/checkout@v4
+        with: { repository: williamsadmin/fuel, path: sources/fuel }
+      - uses: actions/checkout@v4
+        with: { repository: williamsadmin/todo, path: sources/todo }
+      - uses: actions/checkout@v4
+        with: { repository: williamsadmin/gift, path: sources/gift }
+
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+
+      - name: Use the newest Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }
+
+      - name: Install
+        run: npm ci
+
+      - name: Put the websites into the app
+        run: |
+          npm run build:web
+          npx cap sync ios
+
+      - name: Build for the iPhone simulator (no signing)
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | xcbeautify --renderer github-actions

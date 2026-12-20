@@ -1,0 +1,15 @@
+{
+  "name": "homestead",
+  "private": true,
+  "description": "Homestead: the iPhone app holding Home, Keeper, Fuel, To Do and Gift.",
+  "scripts": {
+    "build:web": "node scripts/build-web.mjs",
+    "sync": "npm run build:web && npx cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/cli": "8.7.1",
+    "@capacitor/core": "8.7.1",
+    "@capacitor/ios": "8.7.1",
+    "@supabase/supabase-js": "2.120.1"
+  }
+}

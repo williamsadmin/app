@@ -1,0 +1,11 @@
+{
+  "appId": "uk.co.williamsadmin.app",
+  "appName": "Homestead",
+  "webDir": "www",
+  "backgroundColor": "#101218",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#101218",
+    "scheme": "Homestead"
+  }
+}
