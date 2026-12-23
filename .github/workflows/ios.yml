@@ -1,8 +1,8 @@
 # Builds the Homestead iPhone app on GitHub's Mac machines.
 #
-# For now it only checks the app compiles (for the iPhone simulator, no
-# signing). Once the Apple Developer account is ready, a second job will
-# sign it and upload it to TestFlight.
+# With the Apple signing secrets added (see README), every build is signed
+# and uploaded to TestFlight. Without them it only checks that the app
+# compiles (for the iPhone simulator).
 #
 # Runs on every push here, and can be run by hand (Actions → iOS build →
 # Run workflow) to pick up changes made in the website repos.
@@ -15,12 +15,14 @@ on:
 
 concurrency:
   group: ios-build
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
+    env:
+      HAS_SIGNING: ${{ secrets.ASC_KEY_P8 != '' && secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.APPLE_TEAM_ID != '' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -52,6 +54,7 @@ jobs:
           npx cap sync ios
 
       - name: Build for the iPhone simulator (no signing)
+        if: env.HAS_SIGNING != 'true'
         run: |
           set -o pipefail
           xcodebuild -version
@@ -64,3 +67,61 @@ jobs:
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             build 2>&1 | xcbeautify --renderer github-actions
+
+      # Signing uses an App Store Connect API key: Xcode fetches or creates
+      # the certificates and profiles it needs, then uploads to TestFlight.
+      - name: Sign and upload to TestFlight
+        if: env.HAS_SIGNING == 'true'
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          KEY_PATH="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+          printf '%s\n' "$ASC_KEY_P8" > "$KEY_PATH"
+          AUTH=(-allowProvisioningUpdates
+                -authenticationKeyPath "$KEY_PATH"
+                -authenticationKeyID "$ASC_KEY_ID"
+                -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+
+          xcodebuild archive \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/Homestead.xcarchive \
+            "${AUTH[@]}" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            2>&1 | xcbeautify --renderer github-actions
+
+          cat > build/ExportOptions.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          PLIST
+
+          xcodebuild -exportArchive \
+            -archivePath build/Homestead.xcarchive \
+            -exportOptionsPlist build/ExportOptions.plist \
+            -exportPath build/export \
+            "${AUTH[@]}" \
+            2>&1 | xcbeautify --renderer github-actions
+          echo "::notice::Build $BUILD_NUMBER uploaded. It appears in TestFlight once Apple has processed it (usually 5–30 minutes)."
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8

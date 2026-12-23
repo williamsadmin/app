@@ -26,3 +26,19 @@ Local build of the web part, with the website repos checked out side by side:
 
     npm ci
     SOURCES=.. npm run build:web
+
+## Signing and TestFlight
+
+The build signs with an App Store Connect API key, so no Mac is needed. One-off setup:
+
+1. developer.apple.com → Certificates, IDs & Profiles → Identifiers:
+   - App Group `group.uk.co.williamsadmin.app`
+   - App ID `uk.co.williamsadmin.app` with App Groups (that group) and Push Notifications
+   - App ID `uk.co.williamsadmin.app.widgets` with App Groups (that group)
+2. App Store Connect → Apps → New App with bundle ID `uk.co.williamsadmin.app`.
+3. App Store Connect → Users and Access → Integrations → Team Keys: a key with
+   Admin access. Note the Issuer ID and Key ID and download the .p8 file.
+4. This repo → Settings → Secrets and variables → Actions, four secrets:
+   `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (the whole .p8 file).
+
+Each build is then numbered by its GitHub run and uploaded to TestFlight.
