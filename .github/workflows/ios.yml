@@ -19,7 +19,9 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-latest
+    # Intel Macs: GitHub's Apple-chip ones (macos-latest) were often
+    # unavailable at busy times. Switch back if these ever are.
+    runs-on: macos-15-intel
     timeout-minutes: 60
     permissions:
       contents: write   # to save the encrypted signing certificate (signing/identity.enc)
@@ -46,6 +48,9 @@ jobs:
       - name: Use the newest Xcode
         uses: maxim-lobanov/setup-xcode@v1
         with: { xcode-version: latest-stable }
+
+      - name: Show the Xcode versions on this Mac
+        run: ls -d /Applications/Xcode*.app; xcodebuild -version
 
       - name: Install
         run: npm ci
