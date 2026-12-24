@@ -23,6 +23,8 @@ struct TodoWidgetView: View {
         Group {
             if !entry.loggedIn {
                 LogInView(icon: "checklist", title: "To Do", accent: accent)
+            } else if entry.data?.off?.contains("todo") == true {
+                EmptyMessage(icon: "checklist", title: "To Do", accent: accent, text: "Turned off in Home → Account.")
             } else if let todo = entry.data?.todo {
                 if family == .systemSmall { small(todo) } else { list(todo, max: family == .systemLarge ? 8 : 3) }
             } else {

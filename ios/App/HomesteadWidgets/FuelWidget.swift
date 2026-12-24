@@ -22,6 +22,8 @@ struct FuelWidgetView: View {
         Group {
             if !entry.loggedIn {
                 LogInView(icon: "fuelpump.fill", title: "Fuel", accent: accent)
+            } else if entry.data?.off?.contains("fuel") == true {
+                EmptyMessage(icon: "fuelpump.fill", title: "Fuel", accent: accent, text: "Turned off in Home → Account.")
             } else if let fuel = entry.data?.fuel {
                 content(fuel)
             } else if entry.data != nil {

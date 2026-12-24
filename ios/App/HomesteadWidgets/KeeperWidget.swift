@@ -23,6 +23,8 @@ struct KeeperWidgetView: View {
         Group {
             if !entry.loggedIn {
                 LogInView(icon: "bird.fill", title: "Eggs", accent: accent)
+            } else if entry.data?.off?.contains("keeper") == true {
+                EmptyMessage(icon: "bird.fill", title: "Eggs", accent: accent, text: "Turned off in Home → Account.")
             } else if let keeper = entry.data?.keeper {
                 if family == .systemSmall { small(keeper) } else { medium(keeper) }
             } else if entry.data != nil {

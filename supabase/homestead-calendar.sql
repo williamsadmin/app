@@ -149,7 +149,10 @@ begin
      and coalesce(t.withdrawal_days, 0) > 0
      and t.date + t.withdrawal_days >= today - 60;
 
-  return todo || gift || keeper;
+  -- Apps turned off in Home → Account are left out (homestead-apps.sql).
+  return (case when homestead_app_on(uid, 'todo') then todo else '[]'::jsonb end)
+      || (case when homestead_app_on(uid, 'gift') then gift else '[]'::jsonb end)
+      || (case when homestead_app_on(uid, 'keeper') then keeper else '[]'::jsonb end);
 end;
 $$;
 

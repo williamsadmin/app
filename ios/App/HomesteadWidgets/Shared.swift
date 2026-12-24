@@ -8,6 +8,8 @@ struct WidgetData: Codable {
     var gift: GiftData?
     var fuel: FuelData?
     var keeper: KeeperData?
+    /// Apps turned off in Home → Account.
+    var off: [String]?
 }
 struct TodoData: Codable {
     var open: Int

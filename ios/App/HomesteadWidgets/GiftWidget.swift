@@ -23,6 +23,8 @@ struct GiftWidgetView: View {
         Group {
             if !entry.loggedIn {
                 LogInView(icon: "gift.fill", title: "Gift", accent: accent)
+            } else if entry.data?.off?.contains("gift") == true {
+                EmptyMessage(icon: "gift.fill", title: "Gift", accent: accent, text: "Turned off in Home → Account.")
             } else if let gift = entry.data?.gift {
                 if family == .systemSmall { small(gift) } else { medium(gift) }
             } else if entry.data != nil {

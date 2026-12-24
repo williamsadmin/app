@@ -115,6 +115,7 @@ declare
   n_due int; n_over int; summary_bits text[];
   g record;
   my_email text;
+  todo_on boolean; gift_on boolean;
 begin
   if p_secret is null or p_secret <> (select value from homestead_config where key = 'notify_secret') then
     raise exception 'Not allowed';
@@ -126,6 +127,11 @@ begin
       s.todo_due := true; s.todo_overdue := true; s.todo_priority := true;
       s.gift := true; s.summary := true; s.summary_time := '07:30';
     end if;
+    -- Apps turned off in Home → Account send nothing (homestead-apps.sql).
+    todo_on := homestead_app_on(u.user_id, 'todo');
+    gift_on := homestead_app_on(u.user_id, 'gift');
+    if not todo_on then s.todo_due := false; s.todo_overdue := false; s.todo_priority := false; end if;
+    if not gift_on then s.gift := false; end if;
     select array_agg(distinct d.push_token) into tokens
       from homestead_devices d where d.user_id = u.user_id and d.push_token is not null;
     select lower(au.email) into my_email from auth.users au where au.id = u.user_id;
@@ -134,7 +140,7 @@ begin
     -- Morning summary (once a day, from the chosen time).
     if s.summary and t >= s.summary_time and t < s.summary_time + interval '3 hours'
        and not exists (select 1 from homestead_notification_log l where l.user_id = u.user_id and l.kind = 'summary' and l.ref = today::text) then
-      select count(*) filter (where days_left = 0), count(*) filter (where days_left < 0)
+      select count(*) filter (where days_left = 0 and todo_on), count(*) filter (where days_left < 0 and todo_on)
         into n_due, n_over from homestead_todo_shown(u.user_id, today);
       summary_bits := array[]::text[];
       if n_due > 0 then summary_bits := summary_bits || (n_due || case when n_due = 1 then ' task due today' else ' tasks due today' end); end if;
@@ -143,7 +149,7 @@ begin
              (select count(*) from gift_people p where p.list_id = l.id and not p.done) as left_people
         into g
         from gift_lists l
-       where l.occasion_date between today and today + 14
+       where gift_on and l.occasion_date between today and today + 14
          and (l.owner_id = u.user_id or exists (select 1 from gift_list_members m where m.list_id = l.id and m.email = my_email))
        order by l.occasion_date limit 1;
       if g.name is not null then

@@ -145,7 +145,15 @@ begin
       into keeper;
   end if;
 
-  return jsonb_build_object('todo', todo, 'gift', gift, 'fuel', fuel, 'keeper', keeper, 'updated', now());
+  -- Apps turned off in Home → Account aren't shown (homestead-apps.sql).
+  return jsonb_build_object(
+    'todo', case when homestead_app_on(uid, 'todo') then todo end,
+    'gift', case when homestead_app_on(uid, 'gift') then gift end,
+    'fuel', case when homestead_app_on(uid, 'fuel') then fuel end,
+    'keeper', case when homestead_app_on(uid, 'keeper') then keeper end,
+    'off', (select coalesce(jsonb_agg(a), '[]'::jsonb) from unnest(array['todo', 'gift', 'fuel', 'keeper']) a
+             where not homestead_app_on(uid, a)),
+    'updated', now());
 end;
 $$;
 
