@@ -68,8 +68,21 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build 2>&1 | xcbeautify --renderer github-actions
 
-      # Signing uses an App Store Connect API key: Xcode fetches or creates
-      # the certificates and profiles it needs, then uploads to TestFlight.
+      # Signing uses an App Store Connect API key: scripts/ci_signing.py makes
+      # a distribution certificate and App Store profiles for this build (no
+      # Mac or registered iPhone needed), then Xcode signs and uploads.
+      - name: Get signing certificate and profiles
+        if: env.HAS_SIGNING == 'true'
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/signing-venv"
+          "$RUNNER_TEMP/signing-venv/bin/pip" install --quiet pyjwt cryptography
+          "$RUNNER_TEMP/signing-venv/bin/python" scripts/ci_signing.py setup
+
       - name: Sign and upload to TestFlight
         if: env.HAS_SIGNING == 'true'
         env:
@@ -83,10 +96,6 @@ jobs:
           xcodebuild -version
           KEY_PATH="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
           printf '%s\n' "$ASC_KEY_P8" > "$KEY_PATH"
-          AUTH=(-allowProvisioningUpdates
-                -authenticationKeyPath "$KEY_PATH"
-                -authenticationKeyID "$ASC_KEY_ID"
-                -authenticationKeyIssuerID "$ASC_ISSUER_ID")
 
           xcodebuild archive \
             -project ios/App/App.xcodeproj \
@@ -94,8 +103,12 @@ jobs:
             -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath build/Homestead.xcarchive \
-            "${AUTH[@]}" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="Apple Distribution" \
+            HS_APP_PROFILE="$HS_APP_PROFILE" \
+            HS_WIDGET_PROFILE="$HS_WIDGET_PROFILE" \
+            OTHER_CODE_SIGN_FLAGS="--keychain $HS_KEYCHAIN" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             2>&1 | xcbeautify --renderer github-actions
 
@@ -107,7 +120,13 @@ jobs:
             <key>method</key><string>app-store-connect</string>
             <key>destination</key><string>upload</string>
             <key>teamID</key><string>${APPLE_TEAM_ID}</string>
-            <key>signingStyle</key><string>automatic</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>uk.co.williamsadmin.app</key><string>${HS_APP_PROFILE}</string>
+              <key>uk.co.williamsadmin.app.widgets</key><string>${HS_WIDGET_PROFILE}</string>
+            </dict>
             <key>uploadSymbols</key><true/>
             <key>manageAppVersionAndBuildNumber</key><false/>
           </dict>
@@ -118,10 +137,14 @@ jobs:
             -archivePath build/Homestead.xcarchive \
             -exportOptionsPlist build/ExportOptions.plist \
             -exportPath build/export \
-            "${AUTH[@]}" \
+            -authenticationKeyPath "$KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             2>&1 | xcbeautify --renderer github-actions
           echo "::notice::Build $BUILD_NUMBER uploaded. It appears in TestFlight once Apple has processed it (usually 5–30 minutes)."
 
-      - name: Remove the signing key
+      - name: Remove the signing key and keychain
         if: always()
-        run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8
+        run: |
+          rm -f "$RUNNER_TEMP"/AuthKey_*.p8
+          if [ -x "$RUNNER_TEMP/signing-venv/bin/python" ]; then "$RUNNER_TEMP/signing-venv/bin/python" scripts/ci_signing.py cleanup; fi
