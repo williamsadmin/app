@@ -70,7 +70,8 @@ def api(method, path, body=None, ok_missing=False):
             raw = res.read()
             return json.loads(raw) if raw else {}
     except urllib.error.HTTPError as e:
-        if ok_missing and e.code == 404:
+        # Already gone (404), or already revoked (409): nothing to do.
+        if ok_missing and e.code in (404, 409):
             return {}
         detail = e.read().decode(errors='replace')
         try:
@@ -90,6 +91,7 @@ def tidy_old(max_age_s=3600, force=False):
     Each profile's name records its certificate and when it was made."""
     profiles = api('GET', '/profiles?limit=200')['data']
     now = time.time()
+    revoked = set()  # each certificate has two profiles (app and widgets)
     for p in profiles:
         name = p['attributes']['name']
         parts = name.split()
@@ -100,7 +102,9 @@ def tidy_old(max_age_s=3600, force=False):
         if not force and made.isdigit() and now - int(made) < max_age_s:
             continue
         api('DELETE', f"/profiles/{p['id']}", ok_missing=True)
-        api('DELETE', f'/certificates/{cert_id}', ok_missing=True)
+        if cert_id not in revoked:
+            api('DELETE', f'/certificates/{cert_id}', ok_missing=True)
+            revoked.add(cert_id)
         print(f'Tidied up {name}')
 
 
