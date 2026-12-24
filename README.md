@@ -27,6 +27,13 @@ Local build of the web part, with the website repos checked out side by side:
     npm ci
     SOURCES=.. npm run build:web
 
+## Calendar feed
+
+`supabase/homestead-calendar.sql` (run once) and the `calendar` Edge Function
+(`supabase/functions/calendar/index.ts`, deployed with "Verify JWT" off) serve each
+person's To Do deadlines, Gift occasions and Keeper withdrawal end dates as a calendar
+to subscribe to. Home's Account section has the buttons to add it.
+
 ## Signing and TestFlight
 
 The build signs with an App Store Connect API key, so no Mac is needed. One-off setup:
