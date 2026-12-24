@@ -57,4 +57,6 @@ The build signs with an App Store Connect API key, so no Mac is needed. One-off 
 4. This repo → Settings → Secrets and variables → Actions, four secrets:
    `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (the whole .p8 file).
 
-Each build is then numbered by its GitHub run and uploaded to TestFlight.
+Each build is then numbered by its GitHub run and uploaded to TestFlight. The
+distribution certificate is made once and kept in `signing/identity.enc`, encrypted
+with a key derived from `ASC_KEY_P8`, and renewed a month before it expires.

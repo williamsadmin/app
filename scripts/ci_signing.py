@@ -8,10 +8,16 @@
   ci_signing.py cleanup  Removes the temporary keychain.
 
 No Mac or registered iPhone is needed: App Store profiles don't list devices.
-Each build makes its own certificate (its private key only ever exists on
-the build machine) and revokes the ones earlier builds made, once they're
-over an hour old so a build still being processed by Apple isn't affected.
-Revoking a distribution certificate doesn't affect builds already uploaded.
+
+One distribution certificate is made and reused for its whole year. Its
+private key is kept in signing/identity.enc, encrypted (AES-GCM) with a key
+derived from the ASC_KEY_P8 secret, so only these builds can unlock it; the
+workflow commits that file when a new certificate is made. A month before it
+expires (or if it's been revoked) a new one replaces it.
+
+Each build makes fresh provisioning profiles for that certificate and deletes
+earlier builds' profiles once they're over an hour old. Certificates are only
+revoked if they're not the one in use (left over from before this was kept).
 
 Needs: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (the .p8 file's text),
 APPLE_TEAM_ID. Python packages: pyjwt, cryptography.
@@ -32,6 +38,8 @@ import urllib.request
 import jwt
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.serialization import pkcs12
 from cryptography.x509.oid import NameOID
@@ -45,6 +53,8 @@ PROFILE_PREFIX = 'Homestead CI'
 WWDR_URL = 'https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer'
 RUNNER_TEMP = pathlib.Path(os.environ.get('RUNNER_TEMP', '/tmp'))
 KEYCHAIN = RUNNER_TEMP / 'homestead-signing.keychain-db'
+IDENTITY = pathlib.Path(__file__).resolve().parent.parent / 'signing' / 'identity.enc'
+RENEW_DAYS = 30
 
 
 def fail(msg):
@@ -86,9 +96,10 @@ def sh(*args, **kw):
     return subprocess.run(args, check=True, text=True, capture_output=True, **kw).stdout
 
 
-def tidy_old(max_age_s=3600, force=False):
-    """Revokes certificates (and deletes profiles) from earlier builds.
-    Each profile's name records its certificate and when it was made."""
+def tidy_old(keep_cert=None, max_age_s=3600, force=False):
+    """Deletes earlier builds' profiles, and revokes their certificates unless
+    it's the one in use. Each profile's name records its certificate and
+    when it was made."""
     profiles = api('GET', '/profiles?limit=200')['data']
     now = time.time()
     revoked = set()  # each certificate has two profiles (app and widgets)
@@ -102,7 +113,7 @@ def tidy_old(max_age_s=3600, force=False):
         if not force and made.isdigit() and now - int(made) < max_age_s:
             continue
         api('DELETE', f"/profiles/{p['id']}", ok_missing=True)
-        if cert_id not in revoked:
+        if cert_id != keep_cert and cert_id not in revoked:
             api('DELETE', f'/certificates/{cert_id}', ok_missing=True)
             revoked.add(cert_id)
         print(f'Tidied up {name}')
@@ -120,7 +131,7 @@ def make_certificate():
     except RuntimeError as e:
         # Too many certificates: clear out every earlier build's, then retry.
         print(f'First try: {e}')
-        tidy_old(force=True)
+        tidy_old(keep_cert=None, force=True)
         res = api('POST', '/certificates', body)
     cert = x509.load_der_x509_certificate(base64.b64decode(res['data']['attributes']['certificateContent']))
     return res['data']['id'], key, cert
@@ -187,19 +198,72 @@ def make_profiles(cert_id):
     return names
 
 
+def identity_key():
+    """The key that locks signing/identity.enc, derived from the API key
+    secret, so only a build with that secret can read the file."""
+    return HKDF(algorithm=hashes.SHA256(), length=32, salt=b'homestead-signing-identity',
+                info=b'v1').derive(os.environ['ASC_KEY_P8'].strip().encode())
+
+
+def save_identity(cert_id, key, cert):
+    blob = json.dumps({
+        'cert_id': cert_id,
+        'key': key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                 serialization.NoEncryption()).decode(),
+        'cert': base64.b64encode(cert.public_bytes(serialization.Encoding.DER)).decode(),
+    }).encode()
+    nonce = secrets.token_bytes(12)
+    sealed = AESGCM(identity_key()).encrypt(nonce, blob, b'homestead')
+    IDENTITY.parent.mkdir(exist_ok=True)
+    IDENTITY.write_text(json.dumps({'v': 1, 'nonce': base64.b64encode(nonce).decode(),
+                                    'data': base64.b64encode(sealed).decode()}) + '\n')
+
+
+def load_identity():
+    """The stored certificate, if it's still valid for more than a month."""
+    if not IDENTITY.exists():
+        return None
+    try:
+        box = json.loads(IDENTITY.read_text())
+        blob = AESGCM(identity_key()).decrypt(base64.b64decode(box['nonce']), base64.b64decode(box['data']), b'homestead')
+        d = json.loads(blob)
+        key = serialization.load_pem_private_key(d['key'].encode(), password=None)
+        cert = x509.load_der_x509_certificate(base64.b64decode(d['cert']))
+        cert_id = d['cert_id']
+    except Exception as e:  # e.g. the API key secret was replaced
+        print(f'Stored certificate unreadable ({type(e).__name__}); making a new one.')
+        return None
+    left = cert.not_valid_after_utc - datetime.datetime.now(datetime.timezone.utc)
+    if left < datetime.timedelta(days=RENEW_DAYS):
+        print('Stored certificate expires soon; making a new one.')
+        return None
+    if not api('GET', f'/certificates/{cert_id}', ok_missing=True):
+        print('Stored certificate was revoked; making a new one.')
+        return None
+    return cert_id, key, cert
+
+
 def setup():
     for v in ('ASC_KEY_ID', 'ASC_ISSUER_ID', 'ASC_KEY_P8', 'APPLE_TEAM_ID'):
         if not os.environ.get(v, '').strip():
             fail(f'The {v} secret is missing.')
-    tidy_old()
-    cert_id, key, cert = make_certificate()
-    print(f'Made distribution certificate {cert_id}, valid until {cert.not_valid_after_utc:%d %b %Y}')
+    stored = load_identity()
+    tidy_old(keep_cert=stored[0] if stored else None)
+    changed = stored is None
+    if stored:
+        cert_id, key, cert = stored
+        print(f'Using the stored certificate {cert_id}, valid until {cert.not_valid_after_utc:%d %b %Y}')
+    else:
+        cert_id, key, cert = make_certificate()
+        save_identity(cert_id, key, cert)
+        print(f'Made distribution certificate {cert_id}, valid until {cert.not_valid_after_utc:%d %b %Y}')
     install_identity(key, cert)
     names = make_profiles(cert_id)
     with open(os.environ.get('GITHUB_ENV', '/dev/null'), 'a') as env:
         env.write(f"HS_APP_PROFILE={names['APP']}\n")
         env.write(f"HS_WIDGET_PROFILE={names['WIDGETS']}\n")
         env.write(f'HS_KEYCHAIN={KEYCHAIN}\n')
+        env.write(f"SIGNING_IDENTITY_CHANGED={'1' if changed else '0'}\n")
 
 
 def cleanup():

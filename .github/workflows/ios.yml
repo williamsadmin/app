@@ -21,6 +21,8 @@ jobs:
   build:
     runs-on: macos-latest
     timeout-minutes: 60
+    permissions:
+      contents: write   # to save the encrypted signing certificate (signing/identity.enc)
     env:
       HAS_SIGNING: ${{ secrets.ASC_KEY_P8 != '' && secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.APPLE_TEAM_ID != '' }}
     steps:
@@ -82,6 +84,17 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/signing-venv"
           "$RUNNER_TEMP/signing-venv/bin/pip" install --quiet pyjwt cryptography
           "$RUNNER_TEMP/signing-venv/bin/python" scripts/ci_signing.py setup
+
+      # A new certificate was made: keep it (encrypted) for the next builds,
+      # so they reuse it instead of making and revoking one each time.
+      - name: Save the signing certificate for later builds
+        if: env.HAS_SIGNING == 'true' && env.SIGNING_IDENTITY_CHANGED == '1'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add signing/identity.enc
+          git commit -m "Store the signing certificate (encrypted) [skip ci]"
+          git push origin HEAD:main || echo "::warning::Couldn't save the certificate; the next build will make another."
 
       - name: Sign and upload to TestFlight
         if: env.HAS_SIGNING == 'true'
