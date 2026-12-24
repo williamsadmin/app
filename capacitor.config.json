@@ -7,5 +7,14 @@
     "contentInset": "never",
     "backgroundColor": "#101218",
     "scheme": "Homestead"
+  },
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
+    }
   }
 }

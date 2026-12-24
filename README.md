@@ -34,6 +34,15 @@ Local build of the web part, with the website repos checked out side by side:
 person's To Do deadlines, Gift occasions and Keeper withdrawal end dates as a calendar
 to subscribe to. Home's Account section has the buttons to add it.
 
+## Notifications
+
+`supabase/functions/notify/index.ts` (Edge Function, "Verify JWT" off, with secrets
+`APNS_KEY_P8`, `APNS_KEY_ID`, `APNS_TEAM_ID`) sends through Apple. Then
+`supabase/homestead-notifications.sql` sets up the settings, the log, and a scheduled
+job that calls it every 15 minutes. The app asks for permission after logging in and
+saves the phone's address in `homestead_devices.push_token`; settings are in Home's
+Account tab.
+
 ## Signing and TestFlight
 
 The build signs with an App Store Connect API key, so no Mac is needed. One-off setup:

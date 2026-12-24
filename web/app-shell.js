@@ -64,7 +64,34 @@
         localStorage.setItem('hsWidgetUser', session.user.id);
       }
       await WidgetBridge.setKey({ key, url: SUPABASE, anonKey: PUBLIC_KEY });
+      await setupPush(key);
     } catch(e){ console.warn('Widget sync failed', e); }
+  }
+
+  // ---------- NOTIFICATIONS ----------
+  // Asks once for permission (iOS remembers the answer), then saves this
+  // phone's notification address against its row in homestead_devices, so
+  // Supabase's scheduled job can send to it.
+  const Push = cap.registerPlugin('PushNotifications');
+  let pushKey = null;
+  Push.addListener('registration', async ({ value }) => {
+    if(!pushKey || !value) return;
+    if(localStorage.getItem('hsPushToken') === value + ':' + pushKey) return;
+    const { error } = await sb.from('homestead_devices').update({ push_token: value }).eq('widget_key', pushKey);
+    if(!error) localStorage.setItem('hsPushToken', value + ':' + pushKey);
+  }).catch(() => {});
+  Push.addListener('registrationError', e => console.warn('Notifications not available', e)).catch(() => {});
+  // Tapping a notification opens the app it's about.
+  Push.addListener('pushNotificationActionPerformed', action => {
+    const path = action && action.notification && action.notification.data && action.notification.data.path;
+    if(path && /^\/[a-z]*\/?(index\.html)?$/.test(path) && path !== window.location.pathname) window.location.href = path;
+  }).catch(() => {});
+  async function setupPush(key){
+    pushKey = key;
+    let perm = await Push.checkPermissions();
+    if(perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') perm = await Push.requestPermissions();
+    if(perm.receive !== 'granted') return;
+    await Push.register();
   }
   // One at a time, so a page load and a login can't register twice.
   let queue = Promise.resolve();
