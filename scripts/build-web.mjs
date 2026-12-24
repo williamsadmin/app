@@ -14,7 +14,8 @@ const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const SOURCES = path.resolve(ROOT, process.env.SOURCES || 'sources');
 const OUT = path.join(ROOT, 'www');
 const APPS = ['keeper', 'fuel', 'todo', 'gift'];
-const COPY = /\.(png|jpe?g|svg|webp|ico|webmanifest|json)$/i; // index.html is handled separately
+const COPY = /\.(png|jpe?g|svg|webp|ico|webmanifest|json|js)$/i; // index.html is handled separately
+const SKIP = ['sw.js'];   // the websites' service workers aren't used in the app
 
 function copyAssets(from, to){
   fs.mkdirSync(to, { recursive: true });
@@ -25,7 +26,7 @@ function copyAssets(from, to){
       if(name === 'icons') copyAssets(src, path.join(to, name));
       continue;
     }
-    if(COPY.test(name)) fs.copyFileSync(src, path.join(to, name));
+    if(COPY.test(name) && !SKIP.includes(name)) fs.copyFileSync(src, path.join(to, name));
   }
 }
 
