@@ -169,6 +169,12 @@ jobs:
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             2>&1 | xcbeautify --renderer github-actions
 
+          # What the app and the widgets are signed to share (the App Group).
+          for x in build/Homestead.xcarchive/Products/Applications/App.app build/Homestead.xcarchive/Products/Applications/App.app/PlugIns/*.appex; do
+            echo "== $(basename "$x")"
+            codesign -d --entitlements - --xml "$x" 2>/dev/null | plutil -convert xml1 -o - - | grep -A3 application-groups || echo "  (no App Group)"
+          done
+
           cat > build/ExportOptions.plist <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

@@ -27,6 +27,7 @@ import datetime
 import json
 import os
 import pathlib
+import re
 import secrets
 import subprocess
 import sys
@@ -195,6 +196,15 @@ def make_profiles(cert_id):
             (d / f"{attrs['uuid']}.mobileprovision").write_bytes(content)
         names[label] = name
         print(f'Profile for {identifier}: {name}')
+        # What the profile allows for sharing data with the widgets (the App Group).
+        m = re.search(rb'<key>com.apple.security.application-groups</key>\s*<array>(.*?)</array>', content, re.S)
+        groups = re.findall(rb'<string>(.*?)</string>', m.group(1)) if m else None
+        caps = [c['attributes'].get('capabilityType') for c in api('GET', f'/bundleIds/{bundle_id_resource(identifier)}/bundleIdCapabilities')['data']]
+        print(f'  capabilities: {", ".join(sorted(caps))}')
+        print(f'  App Groups in profile: {[g.decode() for g in groups] if groups is not None else "none"}')
+        if not groups or b'group.uk.co.williamsadmin.app' not in groups:
+            print(f'::warning::{identifier} has no App Group group.uk.co.williamsadmin.app, so the widgets can\'t see the app\'s data. '
+                  'Fix: developer.apple.com → Identifiers → this ID → App Groups → Configure → tick it.')
     return names
 
 
