@@ -52,15 +52,19 @@ export async function handle(req) {
   const secret = req.headers.get('x-homestead-secret') || '';
   if (secret.length < 32) return json({ error: 'Not allowed' }, 401);
 
+  // The Apple key comes first: taking the list marks it as sent, so without
+  // the key everything due would be lost.
+  const env = (k) => (globalThis.Deno ? Deno.env.get(k) : undefined) || '';
+  const pem = env('APNS_KEY_P8'), keyId = env('APNS_KEY_ID').trim(), teamId = env('APNS_TEAM_ID').trim();
+  if (!pem || !keyId || !teamId) return json({ error: 'APNS_KEY_P8, APNS_KEY_ID and APNS_TEAM_ID secrets are needed' }, 500);
+  let token;
+  try { token = await apnsToken(pem, keyId, teamId); }
+  catch (e) { return json({ error: 'APNS_KEY_P8 is not a valid Apple key: ' + e.message }, 500); }
+
   const res = await rpc('homestead_take_notifications', { p_secret: secret });
   if (!res.ok) return json({ error: 'Not allowed' }, 401);
   const list = await res.json();
   if (!Array.isArray(list) || list.length === 0) return json({ sent: 0 });
-
-  const env = (k) => (globalThis.Deno ? Deno.env.get(k) : undefined) || '';
-  const pem = env('APNS_KEY_P8'), keyId = env('APNS_KEY_ID').trim(), teamId = env('APNS_TEAM_ID').trim();
-  if (!pem || !keyId || !teamId) return json({ error: 'APNS_KEY_P8, APNS_KEY_ID and APNS_TEAM_ID secrets are needed' }, 500);
-  const token = await apnsToken(pem, keyId, teamId);
 
   let sent = 0;
   const failed = [];
