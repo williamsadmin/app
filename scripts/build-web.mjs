@@ -68,6 +68,8 @@ function build(){
     const dir = path.join(OUT, app);
     copyAssets(path.join(SOURCES, app), dir);
     fs.writeFileSync(path.join(dir, 'index.html'), transform(fs.readFileSync(path.join(SOURCES, app, 'index.html'), 'utf8'), app));
+    // One offline.js for the whole app (Home's), so every part behaves the same.
+    fs.copyFileSync(path.join(SOURCES, 'home', 'offline.js'), path.join(dir, 'offline.js'));
   }
   fs.copyFileSync(path.join(ROOT, 'node_modules/@supabase/supabase-js/dist/umd/supabase.js'), path.join(OUT, 'lib/supabase.js'));
   fs.copyFileSync(path.join(ROOT, 'node_modules/@capacitor/core/dist/capacitor.js'), path.join(OUT, 'lib/capacitor.js'));

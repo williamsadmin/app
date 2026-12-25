@@ -16,7 +16,8 @@
       a.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>';
       brand.insertBefore(a, brand.firstChild);
       brand.style.cursor = 'pointer';
-      brand.addEventListener('click', e => { if(!e.target.closest('a')) window.location.href = '/index.html'; });
+      a.addEventListener('click', e => { e.preventDefault(); goHome(); });
+      brand.addEventListener('click', e => { if(!e.target.closest('a')) goHome(); });
     }
     // And from the login screen, which shows before the header does.
     const auth = document.getElementById('auth-screen');
@@ -24,6 +25,7 @@
       const back = document.createElement('a');
       back.className = 'hs-auth-home';
       back.href = '/index.html';
+      back.addEventListener('click', e => { e.preventDefault(); goHome(); });
       back.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>Home';
       auth.insertBefore(back, auth.firstChild);
     }
@@ -33,6 +35,101 @@
     const out = Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Log out of Home');
     if(out) out.textContent = 'Log out';
   }
+})();
+
+// Back to Home: a step back if Home was the page before (so going between
+// the apps doesn't pile up pages to swipe back through), otherwise open it.
+function goHome(){
+  let fromHome = false;
+  try{
+    const r = new URL(document.referrer);
+    fromHome = r.origin === location.origin && (r.pathname === '/' || r.pathname === '/index.html');
+  } catch(e){}
+  if(fromHome && history.length > 1) history.back();
+  else window.location.href = '/index.html';
+}
+
+// ---------- SWIPE BACK ----------
+// Swiping in from the left edge does what the back button would: back one
+// screen inside an app (a list, a hen, a form), or back to Home from an
+// app's main screen. The page follows your finger, as in other iPhone apps.
+(function(){
+  const EDGE = 30, GO = 0.28;   // start within 30px of the edge; let go past 28% of the width
+  const isHome = location.pathname === '/' || location.pathname === '/index.html';
+  const visible = el => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+  const text = el => (el.textContent || '').replace(/\s+/g, ' ').trim();
+  function backAction(){
+    if(document.querySelector('dialog[open], .modal.open, .modal.show, .sheet.open')) return null;
+    // 1. A back button on screen: "← Back…" or a back link.
+    const backs = [...document.querySelectorAll('.back, [data-hs-back], button, a')]
+      .filter(el => !el.classList.contains('hs-home') && !el.classList.contains('hs-auth-home'))
+      .filter(el => (el.matches('.back, [data-hs-back]') || text(el).startsWith('←')) && visible(el));
+    if(backs.length) return () => backs[0].click();
+    // 2. A form screen: its Cancel button.
+    const form = [...document.querySelectorAll('.view.active')].find(v => /-form$|^view-item$/.test(v.id) && visible(v));
+    if(form){
+      const cancel = [...form.querySelectorAll('button')].find(b => text(b) === 'Cancel' && visible(b));
+      if(cancel) return () => cancel.click();
+    }
+    // 3. Home's Account tab goes back to the Home tab; any app goes to Home.
+    if(isHome){
+      const acct = document.getElementById('view-account');
+      return acct && !acct.hidden && typeof window.showTab === 'function' ? () => window.showTab('home') : null;
+    }
+    return 'home';
+  }
+
+  let start = null, dx = 0, sliding = false, action = null;
+  const body = () => document.body;
+  function setX(x, ms){
+    const b = body();
+    b.style.transition = ms ? `transform ${ms}ms ease-out` : 'none';
+    b.style.transform = x ? `translateX(${x}px)` : '';
+    b.style.boxShadow = x ? '-8px 0 24px rgba(0,0,0,.45)' : '';
+  }
+  addEventListener('touchstart', e => {
+    start = null;
+    if(e.touches.length !== 1) return;
+    const t = e.touches[0];
+    if(t.clientX > EDGE) return;
+    action = backAction();
+    if(!action) return;
+    start = { x: t.clientX, y: t.clientY };
+    dx = 0; sliding = false;
+  }, { passive: true });
+  addEventListener('touchmove', e => {
+    if(!start) return;
+    const t = e.touches[0];
+    const mx = t.clientX - start.x, my = t.clientY - start.y;
+    if(!sliding){
+      if(Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+      if(Math.abs(my) > Math.abs(mx) || mx < 0){ start = null; return; }   // scrolling, not swiping
+      sliding = true;
+      document.documentElement.style.background = '#000';
+    }
+    e.preventDefault();
+    dx = Math.max(0, mx);
+    setX(dx, 0);
+  }, { passive: false });
+  function end(){
+    if(!start) return;
+    start = null;
+    if(!sliding) return;
+    const w = window.innerWidth;
+    if(dx < w * GO){ setX(0, 180); return; }
+    setX(w, 160);
+    setTimeout(() => {
+      if(action === 'home'){ goHome(); return; }
+      action();
+      setX(0, 0);
+      window.scrollTo(0, 0);
+      body().animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 160 });
+    }, 170);
+  }
+  addEventListener('touchend', end);
+  addEventListener('touchcancel', () => { if(start && sliding) setX(0, 180); start = null; });
+  // Coming back to a page from the bfcache: make sure it isn't left slid away.
+  addEventListener('pageshow', () => setX(0, 0));
 })();
 
 // ---------- WIDGETS ----------
