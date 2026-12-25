@@ -4,13 +4,15 @@
 # and uploaded to TestFlight. Without them it only checks that the app
 # compiles (for the iPhone simulator).
 #
-# Runs on every push here, and can be run by hand (Actions → iOS build →
-# Run workflow) to pick up changes made in the website repos.
+# Runs every night, when GitHub's Macs are quieter, if anything has changed
+# here or in any of the five website repos since the last build. Pushes
+# don't start a build, so several changes go into one. To build straight
+# away: Actions → iOS build → Run workflow (always builds).
 name: iOS build
 
 on:
-  push:
-    branches: [main]
+  schedule:
+    - cron: '17 2 * * *'   # 2:17am UK time in winter, 3:17am in summer (cron is UTC)
   workflow_dispatch:
 
 concurrency:
@@ -18,7 +20,44 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # What would go into the app tonight, and whether it's been built already.
+  # The last build's list is kept on the build-state branch.
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.check.outputs.build }}
+      state: ${{ steps.check.outputs.state }}
+      home: ${{ steps.check.outputs.home }}
+      keeper: ${{ steps.check.outputs.keeper }}
+      fuel: ${{ steps.check.outputs.fuel }}
+      todo: ${{ steps.check.outputs.todo }}
+      gift: ${{ steps.check.outputs.gift }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: check
+        run: |
+          # This repo's files, leaving out the build settings and the stored
+          # certificate, so changing those alone doesn't make a new build.
+          app=$(git ls-tree HEAD | grep -v -P '\t(\.github|signing)$' | git hash-object --stdin)
+          state="app=$app"
+          for repo in home keeper fuel todo gift; do
+            sha=$(git ls-remote "https://github.com/williamsadmin/$repo" refs/heads/main | cut -f1)
+            [ -n "$sha" ] || { echo "::error::Couldn't find williamsadmin/$repo"; exit 1; }
+            echo "$repo=$sha" >> "$GITHUB_OUTPUT"
+            state="$state $repo=$sha"
+          done
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+          last=$(git fetch -q --depth 1 origin build-state 2>/dev/null && git show FETCH_HEAD:last-build.txt 2>/dev/null || true)
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ] && [ "$last" = "$state" ]; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Nothing has changed since the last build, so no build tonight."
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: check
+    if: needs.check.outputs.build == 'true'
     # Intel Macs: GitHub's Apple-chip ones (macos-latest) were often
     # unavailable at busy times. Switch back if these ever are.
     runs-on: macos-15-intel
@@ -32,15 +71,15 @@ jobs:
 
       # The five websites that go inside the app.
       - uses: actions/checkout@v5
-        with: { repository: williamsadmin/home, path: sources/home }
+        with: { repository: williamsadmin/home, ref: "${{ needs.check.outputs.home }}", path: sources/home }
       - uses: actions/checkout@v5
-        with: { repository: williamsadmin/keeper, ref: main, path: sources/keeper }
+        with: { repository: williamsadmin/keeper, ref: "${{ needs.check.outputs.keeper }}", path: sources/keeper }
       - uses: actions/checkout@v5
-        with: { repository: williamsadmin/fuel, path: sources/fuel }
+        with: { repository: williamsadmin/fuel, ref: "${{ needs.check.outputs.fuel }}", path: sources/fuel }
       - uses: actions/checkout@v5
-        with: { repository: williamsadmin/todo, path: sources/todo }
+        with: { repository: williamsadmin/todo, ref: "${{ needs.check.outputs.todo }}", path: sources/todo }
       - uses: actions/checkout@v5
-        with: { repository: williamsadmin/gift, path: sources/gift }
+        with: { repository: williamsadmin/gift, ref: "${{ needs.check.outputs.gift }}", path: sources/gift }
 
       - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm }
@@ -160,6 +199,19 @@ jobs:
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             2>&1 | xcbeautify --renderer github-actions
           echo "::notice::Build $BUILD_NUMBER uploaded. It appears in TestFlight once Apple has processed it (usually 5–30 minutes)."
+
+      # Remember what was built, so tomorrow night's check can skip an
+      # unchanged build. Kept on its own branch so main stays tidy.
+      - name: Note what was built
+        env:
+          STATE: ${{ needs.check.outputs.state }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          blob=$(printf '%s\n' "$STATE" | git hash-object -w --stdin)
+          tree=$(printf '100644 blob %s\tlast-build.txt\n' "$blob" | git mktree)
+          commit=$(git commit-tree "$tree" -m "Last iOS build ($GITHUB_RUN_NUMBER)")
+          git push -f origin "$commit:refs/heads/build-state" || echo "::warning::Couldn't note the build; tomorrow night may build the same again."
 
       - name: Remove the signing key and keychain
         if: always()
