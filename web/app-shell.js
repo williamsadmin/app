@@ -209,18 +209,22 @@ function goHome(){
     paintStatus();
   }
   function paintStatus(){
-    const anchor = document.getElementById('notifications');
-    if(!anchor) return;   // only on Home's Account tab
+    // Home's Account tab: in "Login and account" (or, on an older Home,
+    // above Notifications).
+    const slot = document.getElementById('hs-widgets-slot');
+    const anchor = slot || document.getElementById('notifications');
+    if(!anchor) return;
     let card = document.getElementById('hs-widgets-card');
     if(!card){
       card = document.createElement('div');
       card.className = 'card';
       card.id = 'hs-widgets-card';
-      anchor.parentNode.insertBefore(card, anchor);
+      if(slot) slot.appendChild(card); else anchor.parentNode.insertBefore(card, anchor);
     }
     let st = null;
     try{ st = JSON.parse(localStorage.getItem('hsWidgetStatus')); } catch(e){}
     card.hidden = !st;
+    if(slot) slot.hidden = !st;
     if(!st) return;
     card.innerHTML = '<h3>Home screen widgets</h3><p></p>' + (st.ok ? '' : '<button class="btn ghost" type="button">Try again</button>');
     card.querySelector('p').textContent = st.ok ? 'Connected: your widgets show your data. Changes reach them within about 20 minutes, or straight away when you leave the app.' : st.text;
