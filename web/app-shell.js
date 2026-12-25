@@ -203,20 +203,57 @@ function goHome(){
     crypto.getRandomValues(bytes);
     return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
   }
-  async function sync(session){
+  // What happened, shown on Home → Account so a problem isn't hidden.
+  function status(ok, text){
+    try{ localStorage.setItem('hsWidgetStatus', JSON.stringify({ ok, text, at: Date.now() })); } catch(e){}
+    paintStatus();
+  }
+  function paintStatus(){
+    const anchor = document.getElementById('notifications');
+    if(!anchor) return;   // only on Home's Account tab
+    let card = document.getElementById('hs-widgets-card');
+    if(!card){
+      card = document.createElement('div');
+      card.className = 'card';
+      card.id = 'hs-widgets-card';
+      anchor.parentNode.insertBefore(card, anchor);
+    }
+    let st = null;
+    try{ st = JSON.parse(localStorage.getItem('hsWidgetStatus')); } catch(e){}
+    card.hidden = !st;
+    if(!st) return;
+    card.innerHTML = '<h3>Home screen widgets</h3><p></p>' + (st.ok ? '' : '<button class="btn ghost" type="button">Try again</button>');
+    card.querySelector('p').textContent = st.ok ? 'Connected: your widgets show your data. Changes reach them within about 20 minutes, or straight away when you leave the app.' : st.text;
+    const again = card.querySelector('button');
+    if(again) again.onclick = () => { again.disabled = true; sb.auth.getSession().then(r => enqueue(r.data && r.data.session, true)); };
+  }
+  async function sync(session, retry){
     try{
-      if(!session || !session.user){ await WidgetBridge.clear(); return; }
+      if(!session || !session.user){ await WidgetBridge.clear(); localStorage.removeItem('hsWidgetStatus'); paintStatus(); return; }
       let key = localStorage.getItem('hsWidgetKey');
       if(!key || localStorage.getItem('hsWidgetUser') !== session.user.id){
         key = newKey();
         const { error } = await sb.from('homestead_devices').insert({ widget_key: key });
-        if(error){ console.warn('Widgets not set up yet:', error.message); return; }
+        if(error){
+          console.warn('Widgets not set up yet:', error.message);
+          // Not for a lost connection: that's tried again next time.
+          if(!/fetch|network|offline|timed? ?out|abort/i.test(error.message)){
+            status(false, /does not exist|schema cache|relation/i.test(error.message)
+              ? "Not working yet: the widgets' part of the database isn't set up. Run homestead-all.sql in the Supabase SQL editor, then tap Try again."
+              : "Not working: couldn't register this phone (" + error.message + ').');
+          }
+          return;
+        }
         localStorage.setItem('hsWidgetKey', key);
         localStorage.setItem('hsWidgetUser', session.user.id);
       }
       await WidgetBridge.setKey({ key, url: SUPABASE, anonKey: PUBLIC_KEY });
+      status(true, '');
       await setupPush(key);
-    } catch(e){ console.warn('Widget sync failed', e); }
+    } catch(e){
+      console.warn('Widget sync failed', e);
+      status(false, 'Not working: the app couldn\'t pass your login to the widgets (' + ((e && e.message) || e) + ').');
+    }
   }
 
   // ---------- NOTIFICATIONS ----------
@@ -246,7 +283,8 @@ function goHome(){
   }
   // One at a time, so a page load and a login can't register twice.
   let queue = Promise.resolve();
-  const enqueue = session => { queue = queue.then(() => sync(session)); };
+  const enqueue = (session, retry) => { queue = queue.then(() => sync(session, retry)); };
+  paintStatus();
 
   sb.auth.getSession().then(r => enqueue(r.data && r.data.session));
   // Deferred: other Supabase calls inside this callback can deadlock it.

@@ -108,7 +108,9 @@ begin
   -- Fuel: the vehicle filled up most recently. Average MPG runs from its
   -- first full-tank fill-up to its latest one (litres put in after the first),
   -- and cost per mile is what was paid for that fuel.
-  select f.vehicle_id into veh from fuel_fillups f where f.owner_id = uid
+  select f.vehicle_id into veh from fuel_fillups f
+   where exists (select 1 from fuel_vehicles v where v.id = f.vehicle_id and v.owner_id = uid)
+      or exists (select 1 from fuel_vehicle_shares s where s.vehicle_id = f.vehicle_id and s.accepted_user_id = uid)
    order by f.date desc, f.odometer desc limit 1;
   if veh is not null then
     with fills as (select * from fuel_fillups where vehicle_id = veh),
