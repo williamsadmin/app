@@ -33,7 +33,7 @@ jobs:
 
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.8.0   # a fixed version: looking up "latest" can hit GitHub's rate limit
 
       - name: Deploy notify and calendar
         run: |
