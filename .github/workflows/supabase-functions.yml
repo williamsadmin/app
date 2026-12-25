@@ -39,8 +39,8 @@ jobs:
         run: |
           # Both are called without a Supabase login (by the schedule and by
           # calendar apps), so "Verify JWT" is off; each checks its own secret.
-          supabase functions deploy notify --project-ref "$PROJECT" --no-verify-jwt
-          supabase functions deploy calendar --project-ref "$PROJECT" --no-verify-jwt
+          supabase functions deploy notify --project-ref "$PROJECT" --no-verify-jwt --yes
+          supabase functions deploy calendar --project-ref "$PROJECT" --no-verify-jwt --yes
 
       - name: Give notify the Apple push key
         env:
@@ -53,7 +53,7 @@ jobs:
             exit 0
           fi
           printf 'APNS_KEY_ID=%s\nAPNS_TEAM_ID=%s\n' "$APNS_KEY_ID" "$APNS_TEAM_ID" > "$RUNNER_TEMP/apns.env"
-          supabase secrets set --project-ref "$PROJECT" --env-file "$RUNNER_TEMP/apns.env"
-          supabase secrets set --project-ref "$PROJECT" "APNS_KEY_P8=$APNS_KEY_P8"
+          supabase secrets set --yes --project-ref "$PROJECT" --env-file "$RUNNER_TEMP/apns.env"
+          supabase secrets set --yes --project-ref "$PROJECT" "APNS_KEY_P8=$APNS_KEY_P8"
           rm -f "$RUNNER_TEMP/apns.env"
           echo "Apple push key set."
