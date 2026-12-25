@@ -79,57 +79,111 @@ function goHome(){
     return 'home';
   }
 
-  let start = null, dx = 0, sliding = false, action = null;
-  const body = () => document.body;
-  function setX(x, ms){
-    const b = body();
-    b.style.transition = ms ? `transform ${ms}ms ease-out` : 'none';
-    b.style.transform = x ? `translateX(${x}px)` : '';
-    b.style.boxShadow = x ? '-8px 0 24px rgba(0,0,0,.45)' : '';
+  // What moves: the page's content, a piece at a time, so bars fixed to the
+  // screen (tabs, + buttons) stay where they are on it, and the page's own
+  // background stays put behind.
+  function movers(){
+    const fixed = [];
+    for(const el of document.body.getElementsByTagName('*')){
+      if(el.offsetParent !== null || !el.getClientRects().length) continue;
+      if(getComputedStyle(el).position === 'fixed') fixed.push(el);
+    }
+    const out = [];
+    (function walk(parent){
+      for(const el of parent.children){
+        if(/^(SCRIPT|STYLE|LINK|TEMPLATE|NOSCRIPT)$/.test(el.tagName) || el === shade) continue;
+        if(fixed.includes(el) || !fixed.some(f => el.contains(f))) out.push(el);
+        else walk(el);
+      }
+    })(document.body);
+    return out;
+  }
+  const shade = document.createElement('div');
+  shade.style.cssText = 'position:fixed;top:0;bottom:0;left:0;width:18px;pointer-events:none;z-index:2147483646;opacity:0;'
+    + 'background:linear-gradient(to left,rgba(0,0,0,.35),rgba(0,0,0,0));will-change:transform,opacity;';
+  document.body.appendChild(shade);
+
+  const EASE = 'cubic-bezier(.2,.8,.2,1)';
+  let start = null, sliding = false, action = null, moving = [], x = 0, frame = 0, trail = [], busy = false;
+  function paint(px, ms, fade){
+    const t = ms ? `transform ${ms}ms ${EASE}, opacity ${ms}ms ${EASE}` : 'none';
+    for(const el of moving){
+      el.style.transition = t;
+      el.style.transform = px ? `translate3d(${px}px,0,0)` : '';
+      if(fade != null) el.style.opacity = fade;
+    }
+    shade.style.transition = t;
+    shade.style.transform = `translate3d(${px - 18}px,0,0)`;
+    shade.style.opacity = px > 0 ? 1 : 0;
+  }
+  function clean(){
+    for(const el of moving){ el.style.transition = el.style.transform = el.style.opacity = el.style.willChange = ''; }
+    moving = []; shade.style.opacity = 0;
   }
   addEventListener('touchstart', e => {
     start = null;
-    if(e.touches.length !== 1) return;
+    if(busy || e.touches.length !== 1) return;
     const t = e.touches[0];
     if(t.clientX > EDGE) return;
     action = backAction();
     if(!action) return;
     start = { x: t.clientX, y: t.clientY };
-    dx = 0; sliding = false;
+    sliding = false; x = 0; trail = [];
   }, { passive: true });
   addEventListener('touchmove', e => {
     if(!start) return;
     const t = e.touches[0];
     const mx = t.clientX - start.x, my = t.clientY - start.y;
     if(!sliding){
-      if(Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+      if(Math.abs(mx) < 6 && Math.abs(my) < 6) return;
       if(Math.abs(my) > Math.abs(mx) || mx < 0){ start = null; return; }   // scrolling, not swiping
       sliding = true;
-      document.documentElement.style.background = '#000';
+      moving = movers();
+      moving.forEach(el => el.style.willChange = 'transform');
     }
     e.preventDefault();
-    dx = Math.max(0, mx);
-    setX(dx, 0);
+    x = Math.max(0, mx);
+    trail.push([performance.now(), x]);
+    if(trail.length > 6) trail.shift();
+    if(!frame) frame = requestAnimationFrame(() => { frame = 0; if(sliding) paint(x, 0); });
   }, { passive: false });
   function end(){
     if(!start) return;
     start = null;
     if(!sliding) return;
+    sliding = false;
+    cancelAnimationFrame(frame); frame = 0;
     const w = window.innerWidth;
-    if(dx < w * GO){ setX(0, 180); return; }
-    setX(w, 160);
+    // A quick flick counts, even if it's short.
+    const [t0, x0] = trail[0] || [0, 0], [t1, x1] = trail[trail.length - 1] || [0, 0];
+    const speed = t1 > t0 ? (x1 - x0) / (t1 - t0) : 0;
+    if(!(x > w * GO || (speed > 0.4 && x > 24))){
+      paint(0, 220);
+      setTimeout(clean, 230);
+      return;
+    }
+    busy = true;
+    const ms = Math.round(Math.max(140, Math.min(260, (w - x) / Math.max(speed, 1.6))));
+    paint(w, ms);
     setTimeout(() => {
-      if(action === 'home'){ goHome(); return; }
+      if(action === 'home'){ busy = false; goHome(); return; }
+      clean();
       action();
-      setX(0, 0);
       window.scrollTo(0, 0);
-      body().animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 160 });
-    }, 170);
+      // The screen it goes back to comes in from a little to the left.
+      moving = movers();
+      paint(-w * 0.25, 0, 0.4);
+      shade.style.opacity = 0;
+      void document.body.offsetWidth;
+      paint(0, 260, 1);
+      shade.style.opacity = 0;
+      setTimeout(() => { clean(); busy = false; }, 270);
+    }, ms + 10);
   }
   addEventListener('touchend', end);
-  addEventListener('touchcancel', () => { if(start && sliding) setX(0, 180); start = null; });
-  // Coming back to a page from the bfcache: make sure it isn't left slid away.
-  addEventListener('pageshow', () => setX(0, 0));
+  addEventListener('touchcancel', () => { if(start && sliding){ paint(0, 200); setTimeout(clean, 210); } start = null; sliding = false; });
+  // Back at a page from the back-forward cache: never left slid away.
+  addEventListener('pageshow', () => { clean(); busy = false; });
 })();
 
 // ---------- WIDGETS ----------

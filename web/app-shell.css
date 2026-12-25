@@ -4,3 +4,5 @@
 .hs-home:active{opacity:.5;}
 .hs-auth-home{display:inline-flex;align-items:center;gap:2px;margin:0 0 18px -4px;font-weight:700;font-size:15px;color:inherit;opacity:.8;text-decoration:none;}
 .hs-auth-home svg{width:20px;height:20px;}
+/* Nothing can make the page wider than the screen (e.g. while swiping back). */
+html,body{overflow-x:clip;}
