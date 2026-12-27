@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#101218</color>
+    <color name="colorPrimaryDark">#101218</color>
+    <color name="colorAccent">#E8DFC4</color>
+    <!-- Behind the pages, the system bars and the launch screen. -->
+    <color name="hs_background">#101218</color>
+    <!-- Notification icon tint: the icon's cream. -->
+    <color name="hs_notify">#8A7F5C</color>
+</resources>

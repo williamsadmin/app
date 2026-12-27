@@ -1,19 +1,22 @@
 # Homestead
 
-The iPhone app holding Home, Keeper, Fuel, To Do and Gift, with one login.
+The iPhone and Android app holding Home, Keeper, Fuel, To Do and Gift, with one login.
 
 The app is built from the five website repos (home, keeper, fuel, todo, gift):
 `scripts/build-web.mjs` copies them into `www/`, all served from one place inside
 the app so they share a login, and adds `web/app-shell.js` (back to Home from
-each app). `ios/` is the Xcode project, made with Capacitor.
+each app, swipe back, the widget link). `ios/` is the Xcode project and `android/`
+the Android Studio one, both made with Capacitor.
 
-Builds run on GitHub's Mac machines (`.github/workflows/ios.yml`) on every push,
-and by hand from the Actions tab to pick up changes to the websites.
+Builds run every night if anything has changed (and by hand from the Actions tab):
+the iPhone app on GitHub's Mac machines (`.github/workflows/ios.yml`), the Android
+app on Linux (`.github/workflows/android.yml`).
 
 Bundle ID: `uk.co.williamsadmin.app` (permanent; the name shown can change).
 Widgets: `ios/App/HomesteadWidgets/` (To Do, Gift countdown, Fuel, Eggs), bundle ID
 `uk.co.williamsadmin.app.widgets`, sharing the App Group `group.uk.co.williamsadmin.app`
-with the app.
+with the app. On Android the same four are in `android/app/src/main/java/.../*Widget.java`
+(layouts in `res/layout/widget_*.xml`), sharing the app's settings.
 
 ## Supabase
 
@@ -37,7 +40,9 @@ to subscribe to. Home's Account section has the buttons to add it.
 ## Notifications
 
 `supabase/functions/notify/index.ts` (Edge Function, "Verify JWT" off, with secrets
-`APNS_KEY_P8`, `APNS_KEY_ID`, `APNS_TEAM_ID`) sends through Apple. Then
+`APNS_KEY_P8`, `APNS_KEY_ID`, `APNS_TEAM_ID`, and `FCM_SERVICE_ACCOUNT` for
+Android) sends through Apple and Google; `.github/workflows/supabase-functions.yml`
+deploys it and sets the secrets from this repo's secrets of the same names. Then
 `supabase/homestead-notifications.sql` sets up the settings, the log, and a scheduled
 job that calls it every 15 minutes. The app asks for permission after logging in and
 saves the phone's address in `homestead_devices.push_token`; settings are in Home's
@@ -60,3 +65,31 @@ The build signs with an App Store Connect API key, so no Mac is needed. One-off 
 Each build is then numbered by its GitHub run and uploaded to TestFlight. The
 distribution certificate is made once and kept in `signing/identity.enc`, encrypted
 with a key derived from `ASC_KEY_P8`, and renewed a month before it expires.
+
+## Android and Google Play
+
+Package name: `uk.co.williamsadmin.app` (the same as on iPhone; permanent).
+
+Each build is signed with an upload key, made by the first build and kept in
+`signing/android-upload.enc` (encrypted with a key derived from `ASC_KEY_P8`), and
+put on this repo's `android` release: `Homestead.apk` installs straight onto a phone,
+`Homestead.aab` is for Google Play. Google Play re-signs the app with its own key.
+
+One-off setup:
+
+1. Play Console → Create app, "Homestead". Then Test and release → Internal testing:
+   add testers (an email list) and create a release by uploading `Homestead.aab`
+   from the `android` release by hand. Google needs the first one done that way.
+2. Uploads from GitHub: in Google Cloud (the project Firebase or Play uses), make a
+   service account and a JSON key for it; in Play Console → Users and permissions,
+   invite its email with "Release to testing tracks" for Homestead. Add the key's
+   text as the `PLAY_SERVICE_ACCOUNT_JSON` secret. Builds then go to internal
+   testing on their own.
+3. Notifications: a Firebase project with an Android app `uk.co.williamsadmin.app`.
+   Its `google-services.json` text goes in the `GOOGLE_SERVICES_JSON` secret (built
+   into the app), and a service account key (Firebase → Project settings → Service
+   accounts → Generate new private key) in `FCM_SERVICE_ACCOUNT` (used by notify).
+
+If the upload key is ever lost (or `ASC_KEY_P8` replaced), delete
+`signing/android-upload.enc`; the next build makes a new one, and Play Console → App
+integrity → "Request upload key reset" swaps it over.

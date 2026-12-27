@@ -1,0 +1,191 @@
+# Builds the Homestead Android app on GitHub's Linux machines.
+#
+# Each build is signed with the upload key (made by the first build and kept
+# encrypted in signing/android-upload.enc; see scripts/android_signing.py)
+# and put on the "android" release here on GitHub: Homestead.aab for Google
+# Play, Homestead.apk to install on a phone directly. With the
+# PLAY_SERVICE_ACCOUNT_JSON secret added, it's also uploaded to Google Play's
+# internal testing. Notifications need the GOOGLE_SERVICES_JSON secret
+# (Firebase's settings file); without it the app works but doesn't ask.
+#
+# Runs every night if anything has changed here or in any of the five
+# website repos since the last Android build. To build straight away:
+# Actions → Android build → Run workflow (always builds).
+name: Android build
+
+on:
+  schedule:
+    - cron: '47 2 * * *'   # 2:47am UK time in winter, 3:47am in summer (cron is UTC)
+  workflow_dispatch:
+
+concurrency:
+  group: android-build
+  cancel-in-progress: false
+
+jobs:
+  # What would go into the app tonight, and whether it's been built already.
+  # The last build's list is kept on the build-state-android branch.
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.check.outputs.build }}
+      state: ${{ steps.check.outputs.state }}
+      home: ${{ steps.check.outputs.home }}
+      keeper: ${{ steps.check.outputs.keeper }}
+      fuel: ${{ steps.check.outputs.fuel }}
+      todo: ${{ steps.check.outputs.todo }}
+      gift: ${{ steps.check.outputs.gift }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: check
+        run: |
+          # This repo's files, leaving out the build settings, the stored
+          # keys and the iPhone app, so changing those alone doesn't build.
+          app=$(git ls-tree HEAD | grep -v -P '\t(\.github|signing|ios)$' | git hash-object --stdin)
+          state="app=$app"
+          for repo in home keeper fuel todo gift; do
+            sha=$(git ls-remote "https://github.com/williamsadmin/$repo" refs/heads/main | cut -f1)
+            [ -n "$sha" ] || { echo "::error::Couldn't find williamsadmin/$repo"; exit 1; }
+            echo "$repo=$sha" >> "$GITHUB_OUTPUT"
+            state="$state $repo=$sha"
+          done
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+          last=$(git fetch -q --depth 1 origin build-state-android 2>/dev/null && git show FETCH_HEAD:last-build.txt 2>/dev/null || true)
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ] && [ "$last" = "$state" ]; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Nothing has changed since the last build, so no build tonight."
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write   # to save the encrypted upload key, and to update the "android" release
+    env:
+      HAS_SIGNING: ${{ secrets.ASC_KEY_P8 != '' }}
+      HAS_PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+      HAS_FIREBASE: ${{ secrets.GOOGLE_SERVICES_JSON != '' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      # The five websites that go inside the app.
+      - uses: actions/checkout@v5
+        with: { repository: williamsadmin/home, ref: "${{ needs.check.outputs.home }}", path: sources/home }
+      - uses: actions/checkout@v5
+        with: { repository: williamsadmin/keeper, ref: "${{ needs.check.outputs.keeper }}", path: sources/keeper }
+      - uses: actions/checkout@v5
+        with: { repository: williamsadmin/fuel, ref: "${{ needs.check.outputs.fuel }}", path: sources/fuel }
+      - uses: actions/checkout@v5
+        with: { repository: williamsadmin/todo, ref: "${{ needs.check.outputs.todo }}", path: sources/todo }
+      - uses: actions/checkout@v5
+        with: { repository: williamsadmin/gift, ref: "${{ needs.check.outputs.gift }}", path: sources/gift }
+
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+
+      - name: Install
+        run: npm ci
+
+      - name: Put the websites into the app
+        run: |
+          npm run build:web
+          npx cap sync android
+
+      - name: Firebase settings (for notifications)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ "$HAS_FIREBASE" = "true" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+            python3 -c "import json; d = json.load(open('android/app/google-services.json')); print('Firebase project:', d['project_info']['project_id'])"
+          else
+            echo "::warning::No GOOGLE_SERVICES_JSON secret, so this build won't have notifications (everything else works)."
+          fi
+
+      - name: Unlock the upload key
+        if: env.HAS_SIGNING == 'true'
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet cryptography
+          "$RUNNER_TEMP/venv/bin/python" scripts/android_signing.py unlock
+
+      # A new key was made: keep it (encrypted) so every later build signs
+      # with the same one, as Google Play requires.
+      - name: Save the upload key for later builds
+        if: env.ANDROID_KEY_CHANGED == '1'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add signing/android-upload.enc
+          git commit -m "Store the Android upload key (encrypted) [skip ci]"
+          git pull -q --rebase origin main
+          git push origin HEAD:main || { echo "::error::Couldn't save the upload key, so this build isn't used (Google Play needs the same key every time)."; exit 1; }
+
+      - name: Build
+        env:
+          HS_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace bundleRelease assembleRelease
+          mkdir -p ../build
+          cp app/build/outputs/bundle/release/*.aab ../build/Homestead.aab
+          cp app/build/outputs/apk/release/*.apk ../build/Homestead.apk
+          ls -l ../build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Homestead-android-${{ github.run_number }}
+          path: build/Homestead.*
+
+      - name: Put it on the "android" release
+        if: env.HAS_SIGNING == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ github.run_number }}
+        run: |
+          notes="Build $BUILD of Homestead for Android.
+
+          - Homestead.apk: open this link on an Android phone to install the app directly (allow your browser to install apps when asked).
+          - Homestead.aab: for Google Play Console."
+          if gh release view android >/dev/null 2>&1; then
+            gh release edit android --notes "$notes"
+          else
+            gh release create android --title "Homestead for Android" --notes "$notes" --latest=false
+          fi
+          gh release upload android build/Homestead.apk build/Homestead.aab --clobber
+          echo "::notice::Build $BUILD: https://github.com/$GITHUB_REPOSITORY/releases/download/android/Homestead.apk"
+
+      - name: Upload to Google Play (internal testing)
+        if: env.HAS_SIGNING == 'true' && env.HAS_PLAY == 'true'
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          [ -x "$RUNNER_TEMP/venv/bin/python" ] || { python3 -m venv "$RUNNER_TEMP/venv"; "$RUNNER_TEMP/venv/bin/pip" install --quiet cryptography; }
+          "$RUNNER_TEMP/venv/bin/python" scripts/play_upload.py build/Homestead.aab
+
+      # Remember what was built, so tomorrow night's check can skip an
+      # unchanged build. Kept on its own branch so main stays tidy.
+      - name: Note what was built
+        env:
+          STATE: ${{ needs.check.outputs.state }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          blob=$(printf '%s\n' "$STATE" | git hash-object -w --stdin)
+          tree=$(printf '100644 blob %s\tlast-build.txt\n' "$blob" | git mktree)
+          commit=$(git commit-tree "$tree" -m "Last Android build ($GITHUB_RUN_NUMBER)")
+          git push -f origin "$commit:refs/heads/build-state-android" || echo "::warning::Couldn't note the build; tomorrow night may build the same again."
+
+      - name: Remove the upload key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.p12" android/app/google-services.json

@@ -1,5 +1,5 @@
 # Puts the Edge Functions (notify: sends notifications; calendar: the
-# calendar feed) into Supabase, and gives notify the Apple push key.
+# calendar feed) into Supabase, and gives notify the Apple and Firebase keys.
 # Runs when they change, or from Actions → "Supabase functions" → Run workflow.
 #
 # Needs these repository secrets (Settings → Secrets and variables → Actions):
@@ -7,6 +7,7 @@
 #   APNS_KEY_P8            the Apple push key file's text (.p8)
 #   APNS_KEY_ID            that key's ID
 #   APPLE_TEAM_ID          (already there for the app builds)
+#   FCM_SERVICE_ACCOUNT    Firebase's service account key (.json), for Android
 name: Supabase functions
 
 on:
@@ -57,3 +58,17 @@ jobs:
           supabase secrets set --yes --project-ref "$PROJECT" "APNS_KEY_P8=$APNS_KEY_P8"
           rm -f "$RUNNER_TEMP/apns.env"
           echo "Apple push key set."
+
+      - name: Give notify the Firebase key (Android)
+        env:
+          FCM_SERVICE_ACCOUNT: ${{ secrets.FCM_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FCM_SERVICE_ACCOUNT" ]; then
+            echo "::notice::No FCM_SERVICE_ACCOUNT secret yet, so Android phones won't get notifications."
+            exit 0
+          fi
+          # Checked first, so a wrong paste doesn't stop notifications.
+          printf '%s' "$FCM_SERVICE_ACCOUNT" | python3 -c "import json,sys; d=json.load(sys.stdin); assert d.get('type')=='service_account' and d.get('private_key') and d.get('project_id'); print('Firebase project:', d['project_id'])" \
+            || { echo "::error::FCM_SERVICE_ACCOUNT isn't a Firebase service account key (.json). Paste the whole file's text."; exit 1; }
+          supabase secrets set --yes --project-ref "$PROJECT" "FCM_SERVICE_ACCOUNT=$FCM_SERVICE_ACCOUNT"
+          echo "Firebase key set."

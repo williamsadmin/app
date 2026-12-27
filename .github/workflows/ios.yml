@@ -37,8 +37,9 @@ jobs:
       - id: check
         run: |
           # This repo's files, leaving out the build settings and the stored
-          # certificate, so changing those alone doesn't make a new build.
-          app=$(git ls-tree HEAD | grep -v -P '\t(\.github|signing)$' | git hash-object --stdin)
+          # certificate and the Android app, so changing those alone doesn't make
+          # a new build.
+          app=$(git ls-tree HEAD | grep -v -P '\t(\.github|signing|android)$' | git hash-object --stdin)
           state="app=$app"
           for repo in home keeper fuel todo gift; do
             sha=$(git ls-remote "https://github.com/williamsadmin/$repo" refs/heads/main | cut -f1)

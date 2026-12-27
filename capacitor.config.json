@@ -15,6 +15,12 @@
         "sound",
         "alert"
       ]
+    },
+    "SystemBars": {
+      "style": "DARK"
     }
+  },
+  "android": {
+    "backgroundColor": "#101218"
   }
 }

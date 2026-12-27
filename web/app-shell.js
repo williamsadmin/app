@@ -79,6 +79,29 @@ function goHome(){
     return 'home';
   }
 
+  // Android has its own back gesture (and back button): it does the same.
+  const cap = window.capacitorExports;
+  if(cap && cap.Capacitor && cap.Capacitor.getPlatform() === 'android'){
+    const App = cap.registerPlugin('App');
+    App.addListener('backButton', () => {
+      // A pop-up open: close it.
+      const dialog = document.querySelector('dialog[open]');
+      if(dialog){ dialog.close(); return; }
+      const modal = document.querySelector('.modal.open, .modal.show, .sheet.open');
+      if(modal){
+        const close = [...modal.querySelectorAll('button, a')].find(b => /^(cancel|close|done|×|✕)$/i.test(text(b)) && visible(b));
+        if(close) close.click();
+        else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        return;
+      }
+      const a = backAction();
+      if(a === 'home') goHome();
+      else if(a) a();
+      else App.minimizeApp();   // Home's main screen: leave the app, as other apps do
+    }).catch(() => {});
+    return;
+  }
+
   // What moves: the page's content, a piece at a time, so bars fixed to the
   // screen (tabs, + buttons) stay where they are on it, and the page's own
   // background stays put behind.
@@ -280,6 +303,14 @@ function goHome(){
   }).catch(() => {});
   async function setupPush(key){
     pushKey = key;
+    if(cap.Capacitor.getPlatform() === 'android'){
+      // Only in builds with Firebase's settings: without them asking for a
+      // notification address would stop the app.
+      const can = await WidgetBridge.canPush().catch(() => ({ ok: false }));
+      if(!can.ok) return;
+      // Where Homestead's notifications go in Android's settings.
+      await Push.createChannel({ id: 'homestead', name: 'Reminders', description: 'Summaries and reminders from your apps', importance: 4, visibility: 1 }).catch(() => {});
+    }
     let perm = await Push.checkPermissions();
     if(perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') perm = await Push.requestPermissions();
     if(perm.receive !== 'granted') return;
