@@ -18,6 +18,11 @@
 -- ======== To Do: repeating tasks ========
 alter table todo_items add column if not exists repeat_unit text check (repeat_unit in ('day', 'week', 'month', 'year'));
 alter table todo_items add column if not exists repeat_every smallint check (repeat_every between 1 and 365);
+-- To Do: an optional time on the deadline, and when the calendar starts
+-- showing a task (it shows from then until the deadline).
+alter table todo_items add column if not exists deadline_time time;
+alter table todo_items add column if not exists cal_from date;
+alter table todo_items add column if not exists cal_from_time time;
 
 
 -- ======== homestead-setup.sql ========
@@ -267,8 +272,8 @@ begin
   if not found then d5 := 2; d4 := 4; d3 := 6; d2 := 8; d1 := 10; end if;
 
   with t as (
-    select i.id, i.title, i.notes, i.priority, i.deadline, c.name as category,
-           (i.deadline - today) as days_left
+    select i.id, i.title, i.notes, i.priority, i.deadline, i.deadline_time, i.cal_from, i.cal_from_time,
+           c.name as category, (i.deadline - today) as days_left
       from todo_items i
       left join todo_categories c on c.id = i.category_id
      where i.owner_id = uid and not i.done and i.deadline is not null
@@ -281,20 +286,35 @@ begin
         when d1 is not null and days_left <= d1 then 1
         else 0 end) as shown
       from t
+  -- Shown on the deadline, or from "Show in your calendar from" (More
+  -- settings) until the deadline. With a time it's a timed event (London
+  -- time, sent as UTC); without a time on either end it's all-day.
+  ), w as (
+    select s.*,
+           least(coalesce(cal_from, deadline), deadline) as first_day,
+           (deadline_time is not null or (cal_from is not null and cal_from_time is not null)) as timed,
+           (deadline + coalesce(deadline_time, time '24:00')) as end_ts,
+           case when cal_from is not null then cal_from + coalesce(cal_from_time, time '00:00') end as start_ts
+      from s
   )
   select coalesce(jsonb_agg(jsonb_build_object(
       'uid', 'todo-' || id,
-      'date', deadline,
+      'date', first_day,
+      'until', deadline,
+      'start_at', case when timed then to_char((least(coalesce(start_ts, end_ts), end_ts) at time zone 'Europe/London') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') end,
+      'end_at', case when timed then to_char((end_ts at time zone 'Europe/London') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') end,
       'title', title,
       'app', 'To Do',
       'details', concat_ws(E'\n',
+          case when cal_from is not null or deadline_time is not null
+               then 'Due ' || to_char(deadline, 'FMDy FMDD Mon') || coalesce(' at ' || to_char(deadline_time, 'HH24:MI'), '') end,
           'Priority ' || shown || ' (' || (array['Whenever','Low','Normal','Important','Very important','ASAP'])[shown + 1] || ')',
           case when category is not null then 'Category: ' || category end,
           case when days_left < 0 then 'Overdue' end,
           nullif(notes, ''))
-    ) order by deadline), '[]'::jsonb)
+    ) order by deadline, deadline_time), '[]'::jsonb)
     into todo
-    from s;
+    from w;
 
   -- Gift: occasions on lists you made or that are shared with you.
   select coalesce(jsonb_agg(jsonb_build_object(
@@ -933,8 +953,8 @@ begin
   if not found then d5 := 2; d4 := 4; d3 := 6; d2 := 8; d1 := 10; end if;
 
   with t as (
-    select i.id, i.title, i.notes, i.priority, i.deadline, c.name as category,
-           (i.deadline - today) as days_left
+    select i.id, i.title, i.notes, i.priority, i.deadline, i.deadline_time, i.cal_from, i.cal_from_time,
+           c.name as category, (i.deadline - today) as days_left
       from todo_items i
       left join todo_categories c on c.id = i.category_id
      where i.owner_id = uid and not i.done and i.deadline is not null
@@ -947,20 +967,35 @@ begin
         when d1 is not null and days_left <= d1 then 1
         else 0 end) as shown
       from t
+  -- Shown on the deadline, or from "Show in your calendar from" (More
+  -- settings) until the deadline. With a time it's a timed event (London
+  -- time, sent as UTC); without a time on either end it's all-day.
+  ), w as (
+    select s.*,
+           least(coalesce(cal_from, deadline), deadline) as first_day,
+           (deadline_time is not null or (cal_from is not null and cal_from_time is not null)) as timed,
+           (deadline + coalesce(deadline_time, time '24:00')) as end_ts,
+           case when cal_from is not null then cal_from + coalesce(cal_from_time, time '00:00') end as start_ts
+      from s
   )
   select coalesce(jsonb_agg(jsonb_build_object(
       'uid', 'todo-' || id,
-      'date', deadline,
+      'date', first_day,
+      'until', deadline,
+      'start_at', case when timed then to_char((least(coalesce(start_ts, end_ts), end_ts) at time zone 'Europe/London') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') end,
+      'end_at', case when timed then to_char((end_ts at time zone 'Europe/London') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') end,
       'title', title,
       'app', 'To Do',
       'details', concat_ws(E'\n',
+          case when cal_from is not null or deadline_time is not null
+               then 'Due ' || to_char(deadline, 'FMDy FMDD Mon') || coalesce(' at ' || to_char(deadline_time, 'HH24:MI'), '') end,
           'Priority ' || shown || ' (' || (array['Whenever','Low','Normal','Important','Very important','ASAP'])[shown + 1] || ')',
           case when category is not null then 'Category: ' || category end,
           case when days_left < 0 then 'Overdue' end,
           nullif(notes, ''))
-    ) order by deadline), '[]'::jsonb)
+    ) order by deadline, deadline_time), '[]'::jsonb)
     into todo
-    from s;
+    from w;
 
   -- Gift: occasions on lists you made or that are shared with you.
   select coalesce(jsonb_agg(jsonb_build_object(

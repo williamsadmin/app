@@ -44,6 +44,9 @@ function fold(line) {
 }
 
 const ymd = (d) => d.replaceAll('-', '');
+// "2026-01-09T14:00:00Z" → "20260109T140000Z".
+const UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+const utc = (t) => t.replace(/[-:]/g, '');
 function nextDay(d) {
   const t = new Date(d + 'T00:00:00Z');
   t.setUTCDate(t.getUTCDate() + 1);
@@ -73,10 +76,18 @@ export function buildCalendar(events, now = new Date()) {
       'BEGIN:VEVENT',
       `UID:${esc(e.uid)}@homestead.williamsadmin.co.uk`,
       `DTSTAMP:${stamp}`,
-      `DTSTART;VALUE=DATE:${ymd(e.date)}`,
-      `DTEND;VALUE=DATE:${ymd(nextDay(e.date))}`,
-      `SUMMARY:${esc(title)}`,
     );
+    if (e.start_at && UTC.test(e.start_at)) {
+      // A set time (To Do deadlines with a time): from start_at until end_at,
+      // or just at start_at when they're the same.
+      lines.push(`DTSTART:${utc(e.start_at)}`);
+      if (e.end_at && UTC.test(e.end_at) && e.end_at > e.start_at) lines.push(`DTEND:${utc(e.end_at)}`);
+    } else {
+      // All day, on one day or from date until (and including) until.
+      const until = e.until && /^\d{4}-\d{2}-\d{2}$/.test(e.until) && e.until > e.date ? e.until : e.date;
+      lines.push(`DTSTART;VALUE=DATE:${ymd(e.date)}`, `DTEND;VALUE=DATE:${ymd(nextDay(until))}`);
+    }
+    lines.push(`SUMMARY:${esc(title)}`);
     if (e.details) lines.push(`DESCRIPTION:${esc(e.details)}`);
     lines.push(`CATEGORIES:${esc(e.app || 'Homestead')}`, 'TRANSP:TRANSPARENT', 'END:VEVENT');
   }
