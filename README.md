@@ -1,6 +1,6 @@
 # Homestead
 
-The iPhone and Android app holding Home, Keeper, Fuel, To Do and Gift, with one login.
+The iPhone and Android app holding Home, Keeper, Fuel, To Do and Occasions, with one login.
 
 The app is built from the five website repos (home, keeper, fuel, todo, gift):
 `scripts/build-web.mjs` copies them into `www/`, all served from one place inside
@@ -13,7 +13,7 @@ the iPhone app on GitHub's Mac machines (`.github/workflows/ios.yml`), the Andro
 app on Linux (`.github/workflows/android.yml`).
 
 Bundle ID: `uk.co.williamsadmin.app` (permanent; the name shown can change).
-Widgets: `ios/App/HomesteadWidgets/` (To Do, Gift countdown, Fuel, Eggs), bundle ID
+Widgets: `ios/App/HomesteadWidgets/` (To Do, Occasions, Fuel, Eggs), bundle ID
 `uk.co.williamsadmin.app.widgets`, sharing the App Group `group.uk.co.williamsadmin.app`
 with the app. On Android the same four are in `android/app/src/main/java/.../*Widget.java`
 (layouts in `res/layout/widget_*.xml`), sharing the app's settings.
@@ -22,7 +22,7 @@ with the app. On Android the same four are in `android/app/src/main/java/.../*Wi
 
 Run `supabase/homestead-setup.sql` once in the SQL editor. It adds
 `homestead_devices` (each phone's widget key) and `homestead_widget_data()`, which
-the widgets call with their key to get a summary of your To Do, Gift, Fuel and
+the widgets call with their key to get a summary of your To Do, Occasions, Fuel and
 Keeper data, so they refresh without the app being open.
 
 Local build of the web part, with the website repos checked out side by side:
@@ -34,7 +34,7 @@ Local build of the web part, with the website repos checked out side by side:
 
 `supabase/homestead-calendar.sql` (run once) and the `calendar` Edge Function
 (`supabase/functions/calendar/index.ts`, deployed with "Verify JWT" off) serve each
-person's To Do deadlines, Gift occasions and Keeper withdrawal end dates as a calendar
+person's To Do deadlines, Occasions dates and Keeper withdrawal end dates as a calendar
 to subscribe to. Home's Account section has the buttons to add it.
 
 ## Notifications

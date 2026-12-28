@@ -9,7 +9,7 @@ struct GiftWidget: Widget {
             GiftWidgetView(entry: entry)
                 .containerBackground(for: .widget) { Color(hex: "#14101A") }
         }
-        .configurationDisplayName("Gift countdown")
+        .configurationDisplayName("Occasions")
         .description("Days to your next occasion, who's still to do and the budget left.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
@@ -22,15 +22,15 @@ struct GiftWidgetView: View {
     var body: some View {
         Group {
             if !entry.loggedIn {
-                LogInView(icon: "gift.fill", title: "Gift", accent: accent)
+                LogInView(icon: "gift.fill", title: "Occasions", accent: accent)
             } else if entry.data?.off?.contains("gift") == true {
-                EmptyMessage(icon: "gift.fill", title: "Gift", accent: accent, text: "Turned off in Home → Account.")
+                EmptyMessage(icon: "gift.fill", title: "Occasions", accent: accent, text: "Turned off in Home → Account.")
             } else if let gift = entry.data?.gift {
                 if family == .systemSmall { small(gift) } else { medium(gift) }
             } else if entry.data != nil {
-                EmptyMessage(icon: "gift.fill", title: "Gift", accent: accent, text: "No upcoming occasions.")
+                EmptyMessage(icon: "gift.fill", title: "Occasions", accent: accent, text: "No upcoming occasions.")
             } else {
-                EmptyMessage(icon: "gift.fill", title: "Gift", accent: accent, text: "Couldn't load your lists yet.")
+                EmptyMessage(icon: "gift.fill", title: "Occasions", accent: accent, text: "Couldn't load your lists yet.")
             }
         }
         .environment(\.colorScheme, .dark)

@@ -3,9 +3,10 @@
 --
 -- Everyone can choose a username. You add a friend by typing their username
 -- exactly (there's no searching or browsing), and they accept. Friends can
--- then be picked when sharing in the apps (a Gift list, a vehicle in Fuel,
--- a farm in Keeper), which share by email: so a friend's email is only
--- visible to the people who've accepted them.
+-- then be picked when sharing in the apps (an Occasions list, a vehicle in
+-- Fuel, a farm in Keeper), which share by email: so a friend's email is only
+-- visible to the people who've accepted them. Removing a friend stops
+-- everything shared between you.
 
 -- Usernames: 3–20 lower-case letters, numbers, dots and underscores.
 create table if not exists homestead_profiles (
@@ -34,14 +35,15 @@ create table if not exists homestead_friends (
 create unique index if not exists homestead_friends_pair
   on homestead_friends (least(requester, addressee), greatest(requester, addressee));
 alter table homestead_friends enable row level security;
--- Both people can see it, and either can end it (decline, cancel, remove).
--- Asking and accepting go through the functions below.
+-- Both people can see it, and either can decline or cancel a request.
+-- Asking, accepting and removing a friend go through the functions below
+-- (removing also stops everything shared between you).
 drop policy if exists "homestead_friends read" on homestead_friends;
 create policy "homestead_friends read" on homestead_friends for select
   using (auth.uid() in (requester, addressee));
 drop policy if exists "homestead_friends end" on homestead_friends;
 create policy "homestead_friends end" on homestead_friends for delete
-  using (auth.uid() in (requester, addressee));
+  using (auth.uid() in (requester, addressee) and status = 'pending');
 
 -- Ask someone to be your friend, by their exact username. If they've
 -- already asked you, this accepts. Returns what happened.
@@ -120,6 +122,95 @@ as $$
 $$;
 revoke all on function homestead_friends_list() from public, anon;
 grant execute on function homestead_friends_list() to authenticated;
+
+-- What you and a friend share with each other, both ways: Occasions lists,
+-- Fuel vehicles and Keeper farms. Shown in the warning before removing them.
+create or replace function homestead_friend_shared(p_id uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  me uuid := auth.uid();
+  them uuid;
+  my_email text;
+  their_email text;
+  out jsonb := '[]'::jsonb;
+begin
+  select case when requester = me then addressee else requester end into them
+    from homestead_friends where id = p_id and me in (requester, addressee);
+  if them is null then raise exception 'They''re not in your friends any more'; end if;
+  select lower(email) into my_email from auth.users where id = me;
+  select lower(email) into their_email from auth.users where id = them;
+  -- Occasions lists
+  select out || coalesce(jsonb_agg(jsonb_build_object('app', 'Occasions', 'name', l.name, 'yours', l.owner_id = me) order by l.name), '[]')
+    into out
+    from gift_lists l
+   where exists (select 1 from gift_list_members m where m.list_id = l.id
+                  and ((l.owner_id = me and m.email = their_email) or (l.owner_id = them and m.email = my_email)));
+  -- Fuel vehicles
+  select out || coalesce(jsonb_agg(jsonb_build_object('app', 'Fuel', 'name', v.name, 'yours', v.owner_id = me) order by v.name), '[]')
+    into out
+    from fuel_vehicles v
+   where exists (select 1 from fuel_vehicle_shares s where s.vehicle_id = v.id
+                  and ((v.owner_id = me and (s.invited_email = their_email or s.accepted_user_id = them))
+                    or (v.owner_id = them and (s.invited_email = my_email or s.accepted_user_id = me))));
+  -- Keeper farms
+  select out || coalesce(jsonb_agg(jsonb_build_object('app', 'Keeper', 'name', case when c.owner_id = me then 'Your farm' else 'Their farm' end, 'yours', c.owner_id = me)), '[]')
+    into out
+    from collaborators c
+   where (c.owner_id = me and (lower(c.invited_email) = their_email or c.accepted_user_id = them))
+      or (c.owner_id = them and (lower(c.invited_email) = my_email or c.accepted_user_id = me));
+  return out;
+end;
+$$;
+revoke all on function homestead_friend_shared(uuid) from public, anon;
+grant execute on function homestead_friend_shared(uuid) to authenticated;
+
+-- Remove a friend, and stop everything shared between you, both ways:
+-- they're taken off your Occasions lists, vehicles and farm, and you off
+-- theirs. Nothing else is deleted: lists, vehicles, fill-ups and farm
+-- records stay with whoever made them.
+create or replace function homestead_friend_remove(p_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  me uuid := auth.uid();
+  them uuid;
+  my_email text;
+  their_email text;
+  stopped jsonb;
+begin
+  select case when requester = me then addressee else requester end into them
+    from homestead_friends where id = p_id and me in (requester, addressee);
+  if them is null then raise exception 'They''re not in your friends any more'; end if;
+  stopped := homestead_friend_shared(p_id);
+  select lower(email) into my_email from auth.users where id = me;
+  select lower(email) into their_email from auth.users where id = them;
+  delete from gift_list_members m using gift_lists l
+   where m.list_id = l.id
+     and ((l.owner_id = me and m.email = their_email) or (l.owner_id = them and m.email = my_email));
+  delete from fuel_vehicle_shares s using fuel_vehicles v
+   where s.vehicle_id = v.id
+     and ((v.owner_id = me and (s.invited_email = their_email or s.accepted_user_id = them))
+       or (v.owner_id = them and (s.invited_email = my_email or s.accepted_user_id = me)));
+  delete from collaborators c
+   where (c.owner_id = me and (lower(c.invited_email) = their_email or c.accepted_user_id = them))
+      or (c.owner_id = them and (lower(c.invited_email) = my_email or c.accepted_user_id = me));
+  -- Whoever was using the other's farm in Keeper goes back to their own.
+  update keeper_prefs set default_flock = user_id, updated_at = now()
+   where (user_id = them and default_flock = me) or (user_id = me and default_flock = them);
+  delete from homestead_friends where id = p_id;
+  return stopped;
+end;
+$$;
+revoke all on function homestead_friend_remove(uuid) from public, anon;
+grant execute on function homestead_friend_remove(uuid) to authenticated;
 
 -- So the apps see the new tables straight away.
 notify pgrst, 'reload schema';

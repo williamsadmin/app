@@ -5,14 +5,14 @@ import android.os.Bundle;
 import android.widget.RemoteViews;
 import org.json.JSONObject;
 
-/** Gift countdown: days to your next occasion, who's still to do and the budget left. */
+/** Occasions countdown: days to your next occasion, who's still to do and the budget left. */
 public class GiftWidget extends Widgets.Provider {
 
     static final int ACCENT = 0xFFF472B6;
 
     @Override
     RemoteViews build(Context context, Widgets.State s, Bundle options) {
-        RemoteViews v = Widgets.notReady(context, s, "gift", R.drawable.widget_bg_gift, R.drawable.widget_icon_gift, "Gift", ACCENT,
+        RemoteViews v = Widgets.notReady(context, s, "gift", R.drawable.widget_bg_gift, R.drawable.widget_icon_gift, "Occasions", ACCENT,
             "No upcoming occasions.", "Couldn't load your lists yet.");
         if (v == null) {
             JSONObject g = s.part("gift");

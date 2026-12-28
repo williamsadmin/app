@@ -1,5 +1,5 @@
 // Homestead calendar feed: GET /functions/v1/calendar?key=<calendar key>
-// Returns your To Do deadlines, Gift occasions and Keeper withdrawal end
+// Returns your To Do deadlines, Occasions dates and Keeper withdrawal end
 // dates as an iCalendar (.ics) feed that Apple Calendar, Google Calendar and
 // Outlook can subscribe to.
 //
@@ -62,7 +62,7 @@ export function buildCalendar(events, now = new Date()) {
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'X-WR-CALNAME:Homestead',
-    'X-WR-CALDESC:To Do deadlines\\, Gift occasions and Keeper withdrawal dates',
+    'X-WR-CALDESC:To Do deadlines\\, occasions and Keeper withdrawal dates',
     'X-WR-TIMEZONE:Europe/London',
     'REFRESH-INTERVAL;VALUE=DURATION:PT1H',
     'X-PUBLISHED-TTL:PT1H',

@@ -1,7 +1,7 @@
 {
   "name": "homestead",
   "private": true,
-  "description": "Homestead: the iPhone and Android app holding Home, Keeper, Fuel, To Do and Gift.",
+  "description": "Homestead: the iPhone and Android app holding Home, Keeper, Fuel, To Do and Occasions.",
   "scripts": {
     "build:web": "node scripts/build-web.mjs",
     "sync": "npm run build:web && npx cap sync"
