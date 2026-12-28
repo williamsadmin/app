@@ -59,9 +59,11 @@ jobs:
   build:
     needs: check
     if: needs.check.outputs.build == 'true'
-    # Intel Macs: GitHub's Apple-chip ones (macos-latest) were often
-    # unavailable at busy times. Switch back if these ever are.
-    runs-on: macos-15-intel
+    # GitHub's newest Mac (Apple chip), for the newest Xcode and iOS SDK:
+    # Apple needs apps built with the iOS 27 SDK from April 2027, and the
+    # Intel Macs (macos-15-intel) stop at Xcode 26. If these are often
+    # unavailable at busy times, macos-15-intel still builds (older SDK).
+    runs-on: macos-26
     timeout-minutes: 60
     permissions:
       contents: write   # to save the encrypted signing certificate (signing/identity.enc)
@@ -90,7 +92,10 @@ jobs:
         with: { xcode-version: latest-stable }
 
       - name: Show the Xcode versions on this Mac
-        run: ls -d /Applications/Xcode*.app; xcodebuild -version
+        run: |
+          ls -d /Applications/Xcode*.app; xcodebuild -version; xcodebuild -showsdks | grep -i iphoneos
+          v=$(xcodebuild -version | head -1 | awk '{print $2}' | cut -d. -f1)
+          if [ "$v" -lt 27 ]; then echo "::warning::This Mac's newest Xcode is $v, so the app is built with an older iOS SDK than Apple will need from April 2027."; fi
 
       - name: Install
         run: npm ci
