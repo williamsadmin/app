@@ -71,10 +71,10 @@ function goHome(){
       const cancel = [...form.querySelectorAll('button')].find(b => text(b) === 'Cancel' && visible(b));
       if(cancel) return () => cancel.click();
     }
-    // 3. Home's Account tab goes back to the Home tab; any app goes to Home.
+    // 3. Home's Account and Friends tabs go back to the Home tab; any app goes to Home.
     if(isHome){
-      const acct = document.getElementById('view-account');
-      return acct && !acct.hidden && typeof window.showTab === 'function' ? () => window.showTab('home') : null;
+      const other = ['view-account', 'view-friends'].map(id => document.getElementById(id)).find(v => v && !v.hidden);
+      return other && typeof window.showTab === 'function' ? () => window.showTab('home') : null;
     }
     return 'home';
   }
