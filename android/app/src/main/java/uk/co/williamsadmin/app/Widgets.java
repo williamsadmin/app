@@ -27,7 +27,7 @@ import org.json.JSONObject;
  */
 public final class Widgets {
 
-    static final Class<?>[] ALL = { TodoWidget.class, GiftWidget.class, FuelWidget.class, KeeperWidget.class };
+    static final Class<?>[] ALL = { WeekWidget.class, TodoWidget.class, GiftWidget.class, FuelWidget.class, KeeperWidget.class };
 
     static final int DIM = 0x99FFFFFF;
     static final int LATE = 0xFFFF6B6B;

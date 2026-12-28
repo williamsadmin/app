@@ -8,6 +8,8 @@ struct WidgetData: Codable {
     var gift: GiftData?
     var fuel: FuelData?
     var keeper: KeeperData?
+    /// Next 7 days, as on Home (homestead-week-widget.sql).
+    var week: WeekData?
     /// Apps turned off in Home → Account.
     var off: [String]?
 }
@@ -42,6 +44,19 @@ struct FuelData: Codable {
     var lastLitres: Double?
     var monthSpend: Double?
 }
+struct WeekData: Codable {
+    var count: Int
+    var items: [WeekItem]
+}
+struct WeekItem: Codable {
+    var date: String
+    var days: Int
+    /// todo, gift (Occasions) or keeper (a withdrawal ending)
+    var app: String
+    var title: String
+    var time: String?
+    var shown: Int?
+}
 struct KeeperData: Codable {
     var today: Int
     var week: Int
@@ -59,7 +74,14 @@ extension WidgetData {
         ]),
         gift: GiftData(name: "Christmas", date: "2026-12-25", days: 5, people: 6, done: 4, budget: 300, spent: 240),
         fuel: FuelData(vehicle: "Car", mpg: 52.4, ppm: 14.1, lastDate: nil, lastDays: 3, lastCost: 62.5, lastLitres: 41.2, monthSpend: 120),
-        keeper: KeeperData(today: 7, week: 41, days: [5, 6, 4, 7, 6, 6, 7])
+        keeper: KeeperData(today: 7, week: 41, days: [5, 6, 4, 7, 6, 6, 7]),
+        week: WeekData(count: 5, items: [
+            WeekItem(date: "2026-12-28", days: 0, app: "todo", title: "Order feed", time: nil, shown: 5),
+            WeekItem(date: "2026-12-29", days: 1, app: "todo", title: "Book MOT", time: "09:30", shown: 4),
+            WeekItem(date: "2026-12-31", days: 3, app: "gift", title: "New Year party", time: nil, shown: nil),
+            WeekItem(date: "2026-12-31", days: 3, app: "keeper", title: "Withdrawal ends: Wormer", time: nil, shown: nil),
+            WeekItem(date: "2027-01-04", days: 7, app: "todo", title: "Cancel insurance", time: nil, shown: 2)
+        ])
     )
 }
 

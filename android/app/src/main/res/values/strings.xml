@@ -8,5 +8,6 @@
     <string name="widget_todo_desc">Your most important tasks, and how many are overdue.</string>
     <string name="widget_gift_desc">Days to your next occasion, who\'s still to do and the budget left.</string>
     <string name="widget_fuel_desc">Average MPG and cost per mile for the car you filled up last.</string>
+    <string name="widget_week_desc">What\'s coming up in the next 7 days: deadlines, occasions and withdrawal dates.</string>
     <string name="widget_keeper_desc">Eggs collected today and over the last 7 days.</string>
 </resources>

@@ -798,7 +798,7 @@ declare
   my_email text;
   today date := (now() at time zone 'Europe/London')::date;
   d5 int := 2; d4 int := 4; d3 int := 6; d2 int := 8; d1 int := 10;
-  todo jsonb; gift jsonb; fuel jsonb; keeper jsonb;
+  todo jsonb; gift jsonb; fuel jsonb; keeper jsonb; week jsonb;
   flock uuid;
   veh uuid;
 begin
@@ -909,12 +909,54 @@ begin
       into keeper;
   end if;
 
+  -- Next 7 days, as on Home: To Do deadlines, occasions and Keeper
+  -- withdrawal end dates from today to 7 days ahead (apps that are on only).
+  with ev as (
+    select i.deadline as date, 'todo'::text as app, i.title,
+           to_char(i.deadline_time, 'HH24:MI') as time,
+           greatest(i.priority, case
+             when d5 is not null and i.deadline - today <= d5 then 5
+             when d4 is not null and i.deadline - today <= d4 then 4
+             when d3 is not null and i.deadline - today <= d3 then 3
+             when d2 is not null and i.deadline - today <= d2 then 2
+             when d1 is not null and i.deadline - today <= d1 then 1
+             else 0 end) as shown
+      from todo_items i
+     where i.owner_id = uid and not i.done
+       and i.deadline between today and today + 7
+       and homestead_app_on(uid, 'todo')
+    union all
+    select l.occasion_date, 'gift', l.name, null, null
+      from gift_lists l
+     where (l.owner_id = uid or exists (select 1 from gift_list_members m where m.list_id = l.id and m.email = my_email))
+       and l.occasion_date between today and today + 7
+       and homestead_app_on(uid, 'gift')
+    union all
+    select t.date + t.withdrawal_days, 'keeper', 'Withdrawal ends: ' || t.product, null, null
+      from treatments t
+     where (t.owner_id = uid or t.owner_id = flock)
+       and coalesce(t.withdrawal_days, 0) > 0
+       and t.date + t.withdrawal_days between today and today + 7
+       and homestead_app_on(uid, 'keeper')
+  ), ordered as (
+    select *, row_number() over (order by date,
+             case app when 'gift' then 0 when 'keeper' then 5 else 10 - shown end, title) as n
+      from ev
+  )
+  select jsonb_build_object(
+      'count', (select count(*) from ordered),
+      'items', coalesce((select jsonb_agg(jsonb_build_object(
+          'date', date, 'days', date - today, 'app', app, 'title', title, 'time', time, 'shown', shown) order by n)
+        from ordered where n <= 12), '[]'::jsonb))
+    into week;
+
   -- Apps turned off in Home → Account aren't shown (homestead-apps.sql).
   return jsonb_build_object(
     'todo', case when homestead_app_on(uid, 'todo') then todo end,
     'gift', case when homestead_app_on(uid, 'gift') then gift end,
     'fuel', case when homestead_app_on(uid, 'fuel') then fuel end,
     'keeper', case when homestead_app_on(uid, 'keeper') then keeper end,
+    'week', week,
     'off', (select coalesce(jsonb_agg(a), '[]'::jsonb) from unnest(array['todo', 'gift', 'fuel', 'keeper']) a
              where not homestead_app_on(uid, a)),
     'updated', now());

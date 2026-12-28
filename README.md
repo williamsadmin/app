@@ -13,7 +13,7 @@ the iPhone app on GitHub's Mac machines (`.github/workflows/ios.yml`), the Andro
 app on Linux (`.github/workflows/android.yml`).
 
 Bundle ID: `uk.co.williamsadmin.app` (permanent; the name shown can change).
-Widgets: `ios/App/HomesteadWidgets/` (To Do, Occasions, Fuel, Eggs), bundle ID
+Widgets: `ios/App/HomesteadWidgets/` (Next 7 days, To Do, Occasions, Fuel, Eggs), bundle ID
 `uk.co.williamsadmin.app.widgets`, sharing the App Group `group.uk.co.williamsadmin.app`
 with the app. On Android the same four are in `android/app/src/main/java/.../*Widget.java`
 (layouts in `res/layout/widget_*.xml`), sharing the app's settings.

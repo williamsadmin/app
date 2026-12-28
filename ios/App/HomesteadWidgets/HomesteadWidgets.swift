@@ -8,5 +8,6 @@ struct HomesteadWidgets: WidgetBundle {
         GiftWidget()
         FuelWidget()
         KeeperWidget()
+        WeekWidget()
     }
 }
