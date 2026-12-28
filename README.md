@@ -72,8 +72,10 @@ Package name: `uk.co.williamsadmin.app` (the same as on iPhone; permanent).
 
 Each build is signed with an upload key, made by the first build and kept in
 `signing/android-upload.enc` (encrypted with a key derived from `ASC_KEY_P8`), and
-put on this repo's `android` release: `Homestead.apk` installs straight onto a phone,
-`Homestead.aab` is for Google Play. Google Play re-signs the app with its own key.
+put on this repo's `android` release as `Homestead.aab`, for Google Play (there's no
+APK: the app is only installed from Play). Google Play re-signs the app with its own
+key: add that key's SHA-256 (Play Console → App integrity) to
+`home/.well-known/assetlinks.json` so friend links open the app.
 
 One-off setup:
 
