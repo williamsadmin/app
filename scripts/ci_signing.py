@@ -174,7 +174,27 @@ def bundle_id_resource(identifier):
     fail(f'App ID {identifier} is not registered. Add it under Certificates, IDs & Profiles → Identifiers.')
 
 
+def ensure_capability(identifier, capability):
+    """Switches a capability on for an App ID if it isn't already, so new
+    profiles include it (e.g. Associated Domains for links that open the app)."""
+    rid = bundle_id_resource(identifier)
+    caps = [c['attributes'].get('capabilityType') for c in api('GET', f'/bundleIds/{rid}/bundleIdCapabilities')['data']]
+    if capability in caps:
+        return
+    try:
+        api('POST', '/bundleIdCapabilities', {'data': {
+            'type': 'bundleIdCapabilities',
+            'attributes': {'capabilityType': capability},
+            'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': rid}}}}})
+        print(f'Turned on {capability} for {identifier}')
+    except RuntimeError as e:
+        print(f'::warning::Couldn\'t turn on {capability} for {identifier} ({e}). '
+              'Fix: developer.apple.com → Identifiers → this ID → tick Associated Domains → Save.')
+
+
 def make_profiles(cert_id):
+    # Links to home.williamsadmin.co.uk/add/ open the app (Universal Links).
+    ensure_capability(BUNDLES['APP'], 'ASSOCIATED_DOMAINS')
     made = int(time.time())
     names = {}
     dirs = [pathlib.Path.home() / 'Library/MobileDevice/Provisioning Profiles',

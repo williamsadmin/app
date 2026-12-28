@@ -23,6 +23,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- "Add me as a friend" links open the app (App Links, checked
+                 against home.williamsadmin.co.uk/.well-known/assetlinks.json). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="home.williamsadmin.co.uk" />
+                <data android:pathPrefix="/add" />
+            </intent-filter>
+
         </activity>
 
         <!-- Notifications: the small white house, tinted, and Homestead's channel. -->

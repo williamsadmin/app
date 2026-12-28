@@ -331,3 +331,36 @@ function goHome(){
     if(document.hidden) WidgetBridge.reload().catch(() => {});
   });
 })();
+
+// ---------- LINKS THAT OPEN THE APP ----------
+// "Add me as a friend" links (home.williamsadmin.co.uk/add/#username) open
+// the app when it's installed (Universal Links / App Links). Show them in
+// the app's own Home → Friends, as the website would.
+(function(){
+  const cap = window.capacitorExports;
+  if(!cap || !cap.Capacitor || !cap.Capacitor.isNativePlatform()) return;
+  const App = cap.registerPlugin('App');
+  const SEEN = 'hsLinkSeen';
+  function friendFrom(url){
+    try{
+      const u = new URL(url);
+      if(u.hostname !== 'home.williamsadmin.co.uk' || !/^\/add\/?$/.test(u.pathname)) return null;
+      const name = decodeURIComponent(u.hash.slice(1) || u.searchParams.get('u') || '').trim().replace(/^@+/, '').toLowerCase();
+      return /^[a-z0-9][a-z0-9._]{2,19}$/.test(name) ? name : '';
+    } catch(e){ return null; }
+  }
+  // fresh: tapped just now (not the link the app was first opened with,
+  // which stays the "launch URL" for as long as the app runs).
+  function open(url, fresh){
+    const name = friendFrom(url);
+    if(name === null) return;
+    let seen = {};
+    try{ seen = JSON.parse(sessionStorage.getItem(SEEN) || '{}'); } catch(e){}
+    if(seen[url] && (!fresh || Date.now() - seen[url] < 4000)) return;
+    seen[url] = Date.now();
+    try{ sessionStorage.setItem(SEEN, JSON.stringify(seen)); } catch(e){}
+    window.location.href = '/index.html' + (name ? '?add=' + encodeURIComponent(name) : '#friends');
+  }
+  App.addListener('appUrlOpen', e => e && e.url && open(e.url, true)).catch(() => {});
+  App.getLaunchUrl().then(r => r && r.url && open(r.url, false)).catch(() => {});
+})();
