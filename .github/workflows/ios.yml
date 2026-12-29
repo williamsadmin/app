@@ -7,13 +7,22 @@
 # Runs every night, when GitHub's Macs are quieter, if anything has changed
 # here or in any of the five website repos since the last build. Pushes
 # don't start a build, so several changes go into one. To build straight
-# away: Actions → iOS build → Run workflow (always builds).
+# away: Actions → iOS build → Run workflow (always builds; there you can
+# also pick the older Intel Macs, for when the newest are hard to get).
 name: iOS build
 
 on:
   schedule:
     - cron: '17 2 * * *'   # 2:17am UK time in winter, 3:17am in summer (cron is UTC)
   workflow_dispatch:
+    inputs:
+      mac:
+        description: Which Macs to build on
+        type: choice
+        default: macos-26
+        options:
+          - macos-26         # newest Xcode and iOS SDK (overnight builds use these)
+          - macos-15-intel   # older, easier to get; Xcode 26 / older SDK
 
 concurrency:
   group: ios-build
@@ -63,7 +72,7 @@ jobs:
     # Apple needs apps built with the iOS 27 SDK from April 2027, and the
     # Intel Macs (macos-15-intel) stop at Xcode 26. If these are often
     # unavailable at busy times, macos-15-intel still builds (older SDK).
-    runs-on: macos-26
+    runs-on: ${{ inputs.mac || 'macos-26' }}
     timeout-minutes: 60
     permissions:
       contents: write   # to save the encrypted signing certificate (signing/identity.enc)
