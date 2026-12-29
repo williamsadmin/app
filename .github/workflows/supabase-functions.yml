@@ -9,6 +9,8 @@
 #   APNS_KEY_ID            that key's ID
 #   APPLE_TEAM_ID          (already there for the app builds)
 #   FCM_SERVICE_ACCOUNT    Firebase's service account key (.json), for Android
+#   SUPABASE_AUTH_TOKEN    a token allowed to read and write Auth settings,
+#                          for the Homestead login emails (optional)
 name: Supabase functions
 
 on:
@@ -75,4 +77,11 @@ jobs:
           echo "Firebase key set."
 
       - name: Login emails and links
-        run: python3 scripts/supabase_auth.py
+        env:
+          SUPABASE_AUTH_TOKEN: ${{ secrets.SUPABASE_AUTH_TOKEN }}
+        run: |
+          if [ -z "$SUPABASE_AUTH_TOKEN" ]; then
+            echo "::notice::No SUPABASE_AUTH_TOKEN secret, so the login emails and links weren't changed."
+            exit 0
+          fi
+          SUPABASE_ACCESS_TOKEN="$SUPABASE_AUTH_TOKEN" python3 scripts/supabase_auth.py
