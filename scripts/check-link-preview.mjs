@@ -57,8 +57,17 @@ for (const [home, re] of SHOPS) {
       if (m) { product = new URL(m[1].replace(/&amp;/g, '&'), home).toString(); break; }
     } catch (e) { homeNote += ` home:err`; }
   }
-  if (!product) { lines.push(`${new URL(home).hostname}: no product link found (${homeNote.trim()})`); continue; }
+  if (!product) {
+    let sample = '';
+    try {
+      const p = await lp.fetchPage(new URL(home));
+      const hrefs = [...new Set([...p.html.matchAll(/href="([^"#]+)"/g)].map(m => m[1]).filter(h => /\d{4,}|\/p\/|product|\/dp\/|\/itm\//i.test(h)))].slice(0, 6);
+      sample = hrefs.join('  ');
+      if (!hrefs.length) sample = 'page starts: ' + p.html.replace(/\s+/g, ' ').slice(0, 300);
+    } catch (e) { sample = String(e.message); }
+    lines.push(`${new URL(home).hostname}: no product link found (${homeNote.trim()})\n   ${sample}`); continue;
+  }
   lines.push(`${new URL(home).hostname}: ${product}\n   ${await tryOne(product, 'safari', lp.BROWSER)}\n   ${await tryOne(product, 'chrome', CHROME)}`);
 }
 for (const u of extra) lines.push(`${u}\n   ${await tryOne(u, 'safari', lp.BROWSER)}\n   ${await tryOne(u, 'chrome', CHROME)}`);
-for (const l of lines) { console.log(l); console.log('::notice::' + l.replace(/\n/g, '%0A')); }
+for (const l of lines) console.log(l);
