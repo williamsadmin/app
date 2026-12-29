@@ -2,7 +2,8 @@
 // Lewis and most other shops): its name, price and picture.
 //
 // POST { url } with the person's Supabase login (Authorization: Bearer …),
-// so only Homestead users can use it. Answers { title, price, currency,
+// so only Homestead users can use it. From the app, { url, html }: the page
+// as the phone read it, which shops refuse far less often. Answers { title, price, currency,
 // image, url, site }, with whatever it could find (any can be null).
 //
 // Deployed with "Verify JWT" off (the Supabase functions workflow does
@@ -94,8 +95,11 @@ export function toPrice(v) {
 }
 
 // Product details from JSON-LD (most shops, including eBay and Argos).
-function fromJsonLd(html) {
+function fromJsonLd(html, pageUrl) {
   const out = {};
+  const path = (() => { try { return new URL(pageUrl).pathname.replace(/\/$/, ''); } catch { return ''; } })();
+  const samePage = v => [v && v.url, ...[].concat((v && v.offers) || []).map(o => o && o.url)]
+    .some(x => { try { return x && new URL(x, pageUrl).pathname.replace(/\/$/, '') === path; } catch { return false; } });
   const blocks = html.match(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi) || [];
   const visit = (node) => {
     if (!node || typeof node !== 'object') return;
@@ -114,6 +118,13 @@ function fromJsonLd(html) {
         if (p != null && out.price == null) { out.price = p; out.currency = offer.priceCurrency || null; }
         const spec = [].concat(offer.priceSpecification || [])[0];
         if (out.price == null && spec && spec.price != null) { out.price = toPrice(spec.price); out.currency = spec.priceCurrency || null; }
+      }
+      // A product in several colours or sizes (John Lewis, Next…): the one
+      // the link is for, or else the first.
+      if (out.price == null && node.hasVariant) {
+        const vs = [].concat(node.hasVariant).filter(v => v && typeof v === 'object');
+        const pick = vs.find(samePage) || vs[0];
+        if (pick) visit(pick);
       }
     }
     if (node['@graph']) visit(node['@graph']);
@@ -178,7 +189,7 @@ export function cleanUrl(u) {
 
 export function parsePage(html, finalUrl) {
   const u = new URL(finalUrl);
-  const ld = fromJsonLd(html);
+  const ld = fromJsonLd(html, finalUrl);
   const amz = /(^|\.)amazon\./i.test(u.hostname) ? fromAmazon(html) : {};
   const title = amz.title || ld.title || meta(html, ['og:title', 'twitter:title']) ||
     (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || null;
@@ -194,6 +205,18 @@ export function parsePage(html, finalUrl) {
   if (price == null) {
     const ip = html.match(/itemprop=["']price["'][^>]*content=["']([\d.,]+)["']/i);
     if (ip) price = toPrice(ip[1]);
+  }
+  // Last tries: a price in pounds in the page's own data, then the first
+  // thing on the page labelled as a price that shows pounds.
+  if (price == null) {
+    const j = html.match(/"(?:price|currentPrice|salePrice|nowPrice|sellingPrice)"\s*:\s*"?(\d+(?:\.\d{1,2})?)"?\s*,\s*"(?:priceCurrency|currency|currencyCode)"\s*:\s*"GBP"/i)
+      || html.match(/"(?:priceCurrency|currency|currencyCode)"\s*:\s*"GBP"\s*,\s*"(?:price|currentPrice|salePrice|nowPrice|sellingPrice)"\s*:\s*"?(\d+(?:\.\d{1,2})?)"?/i);
+    if (j) { price = toPrice(j[1]); currency = currency || 'GBP'; }
+  }
+  if (price == null) {
+    const el = html.match(/<[a-z]+[^>]*(?:class|id|data-testid|itemprop)=["'][^"']*price[^"']*["'][^>]*>\s*(?:<[^>]+>\s*){0,3}£\s?(\d[\d,]*(?:\.\d{2})?)/i)
+      || html.match(/aria-label=["'][^"']*price[^"']*£\s?(\d[\d,]*(?:\.\d{2})?)/i);
+    if (el) { price = toPrice(el[1]); currency = currency || 'GBP'; }
   }
   return {
     title: cleanTitle(title, u.hostname) || titleFromUrl(u),
@@ -260,6 +283,13 @@ export async function handle(req) {
   const body = await req.json().catch(() => ({}));
   const u = checkUrl(body.url);
   if (!u) return json({ error: 'That doesn\'t look like a web link' }, 400);
+  // In the app, the phone reads the page itself (shops turn servers away far
+  // more often than phones) and sends it here to be read.
+  if (typeof body.html === 'string' && body.html.length > 300) {
+    const out = parsePage(body.html.slice(0, MAX_BYTES), u.toString());
+    const robot = out.title && /robot|captcha|access denied|page not found|sorry|pardon our|just a moment/i.test(out.title);
+    if (!robot && (out.price != null || out.image)) return json({ ...out, blocked: false, from: 'phone' });
+  }
   try {
     const page = await fetchPage(u);
     const out = page.html ? parsePage(page.html, page.url.toString())
