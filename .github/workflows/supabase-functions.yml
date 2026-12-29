@@ -1,5 +1,5 @@
 # Puts the Edge Functions (notify: sends notifications; calendar: the
-# calendar feed) into Supabase, gives notify the Apple and Firebase keys,
+# calendar feed; link-preview: Wishlists' link autofill) into Supabase, gives notify the Apple and Firebase keys,
 # and sets the login settings (Homestead emails, links going to Home).
 # Runs when they change, or from Actions → "Supabase functions" → Run workflow.
 #
@@ -39,12 +39,14 @@ jobs:
         with:
           version: 3.8.0   # a fixed version: looking up "latest" can hit GitHub's rate limit
 
-      - name: Deploy notify and calendar
+      - name: Deploy notify, calendar and link-preview
         run: |
           # Both are called without a Supabase login (by the schedule and by
           # calendar apps), so "Verify JWT" is off; each checks its own secret.
           supabase functions deploy notify --project-ref "$PROJECT" --no-verify-jwt --yes
           supabase functions deploy calendar --project-ref "$PROJECT" --no-verify-jwt --yes
+          # Wishlists' link autofill checks the person's login itself.
+          supabase functions deploy link-preview --project-ref "$PROJECT" --no-verify-jwt --yes
 
       - name: Give notify the Apple push key
         env:

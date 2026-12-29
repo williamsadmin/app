@@ -23,7 +23,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- "Add me as a friend" links open the app (App Links, checked
+            <!-- "Add me as a friend" and wishlist links open the app (App Links, checked
                  against home.williamsadmin.co.uk/.well-known/assetlinks.json). -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
@@ -32,6 +32,7 @@
                 <data android:scheme="https" />
                 <data android:host="home.williamsadmin.co.uk" />
                 <data android:pathPrefix="/add" />
+                <data android:pathPrefix="/wishlist" />
             </intent-filter>
 
         </activity>

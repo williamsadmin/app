@@ -14,6 +14,7 @@ const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const SOURCES = path.resolve(ROOT, process.env.SOURCES || 'sources');
 const OUT = path.join(ROOT, 'www');
 const APPS = ['keeper', 'fuel', 'todo', 'gift'];
+const HOME_PAGES = ['wishlist'];   // pages in Home's own site that are part of the app
 const COPY = /\.(png|jpe?g|svg|webp|ico|webmanifest|json|js)$/i; // index.html is handled separately
 const SKIP = ['sw.js'];   // the websites' service workers aren't used in the app
 
@@ -72,6 +73,14 @@ function build(){
     fs.writeFileSync(path.join(dir, 'index.html'), transform(fs.readFileSync(path.join(SOURCES, app, 'index.html'), 'utf8'), app));
     // One offline.js for the whole app (Home's), so every part behaves the same.
     fs.copyFileSync(path.join(SOURCES, 'home', 'offline.js'), path.join(dir, 'offline.js'));
+  }
+  // Wishlists lives in Home's site (home.williamsadmin.co.uk/wishlist/) and
+  // uses Home's offline.js and icons (../offline.js, ../icons/).
+  for(const sub of HOME_PAGES){
+    const src = path.join(SOURCES, 'home', sub, 'index.html');
+    if(!fs.existsSync(src)) continue;
+    fs.mkdirSync(path.join(OUT, sub), { recursive: true });
+    fs.writeFileSync(path.join(OUT, sub, 'index.html'), transform(fs.readFileSync(src, 'utf8'), sub));
   }
   fs.copyFileSync(path.join(ROOT, 'node_modules/@supabase/supabase-js/dist/umd/supabase.js'), path.join(OUT, 'lib/supabase.js'));
   fs.copyFileSync(path.join(ROOT, 'node_modules/@capacitor/core/dist/capacitor.js'), path.join(OUT, 'lib/capacitor.js'));
