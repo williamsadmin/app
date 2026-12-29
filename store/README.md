@@ -24,11 +24,11 @@ https://home.williamsadmin.co.uk/about/
 **App name** (30): Homestead
 
 **Short description** (80):
-Eggs, fuel costs, to-dos and presents for the whole family, all in one app.
+Eggs, fuel costs, to-dos, presents and wishlists for the family, all in one app.
 
 **Full description** (4000):
 
-Homestead brings four handy apps together under one login, for families with a smallholding, a car and a busy household.
+Homestead brings five handy apps together under one login, for families with a smallholding, a car and a busy household.
 
 KEEPER: LOOK AFTER YOUR FLOCK
 • Keep a record of every hen, duck, sheep, goat or cow: breed, age, tag and parents
@@ -51,6 +51,13 @@ OCCASIONS: PRESENTS SORTED
 • A list for each birthday, Christmas or celebration
 • A budget for each person, with what's bought, wrapped and delivered
 • Share a list so nobody buys the same present twice
+
+WISHLISTS: NOTHING BOUGHT TWICE
+• Make a wishlist for a birthday, Christmas or anything else
+• Paste a link from any shop, and the name, price and picture fill themselves in
+• Send it to anyone with a link, or to family in the app: they don't need an account to see it
+• They reserve what they're buying, as a guest or logged in, and it's hidden from everyone else
+• No spoilers: you don't see what's been reserved unless you choose to
 
 HOME: EVERYTHING TOGETHER
 • The next 7 days from every app on one screen
@@ -77,12 +84,12 @@ Free, with no adverts and no tracking. One account for everything, which you can
 **Subtitle** (30): Smallholding, car, jobs, gifts
 
 **Promotional text** (170):
-Eggs, flock records, fuel costs, to-dos and present lists in one app with one login. Share with family and see the week ahead at a glance.
+Eggs, flock records, fuel costs, to-dos, present lists and wishlists in one app with one login. Share with family and see the week ahead at a glance.
 
 **Description** (4000): the same as Google Play's full description above.
 
 **Keywords** (100):
-chickens,eggs,hens,flock,poultry,sheep,fuel,mpg,todo,tasks,gifts,presents,budget,family
+chickens,eggs,hens,flock,poultry,sheep,fuel,mpg,todo,tasks,gifts,presents,wishlist,budget,family
 
 **Primary category:** Productivity  
 **Secondary category:** Lifestyle  
