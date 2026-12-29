@@ -1,5 +1,6 @@
 # Puts the Edge Functions (notify: sends notifications; calendar: the
-# calendar feed) into Supabase, and gives notify the Apple and Firebase keys.
+# calendar feed) into Supabase, gives notify the Apple and Firebase keys,
+# and sets the login settings (Homestead emails, links going to Home).
 # Runs when they change, or from Actions → "Supabase functions" → Run workflow.
 #
 # Needs these repository secrets (Settings → Secrets and variables → Actions):
@@ -13,7 +14,7 @@ name: Supabase functions
 on:
   push:
     branches: [main]
-    paths: ['supabase/functions/**', '.github/workflows/supabase-functions.yml']
+    paths: ['supabase/functions/**', 'scripts/supabase_auth.py', '.github/workflows/supabase-functions.yml']
   workflow_dispatch:
 
 jobs:
@@ -72,3 +73,6 @@ jobs:
             || { echo "::error::FCM_SERVICE_ACCOUNT isn't a Firebase service account key (.json). Paste the whole file's text."; exit 1; }
           supabase secrets set --yes --project-ref "$PROJECT" "FCM_SERVICE_ACCOUNT=$FCM_SERVICE_ACCOUNT"
           echo "Firebase key set."
+
+      - name: Login emails and links
+        run: python3 scripts/supabase_auth.py
