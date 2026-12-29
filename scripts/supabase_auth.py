@@ -66,7 +66,7 @@ EMAILS = {
 }
 
 
-def call(method, body=None):
+def call(method, body=None, fail=True):
     req = urllib.request.Request(API, method=method, data=json.dumps(body).encode() if body is not None else None,
                                  headers={'Authorization': 'Bearer ' + os.environ['SUPABASE_ACCESS_TOKEN'],
                                           'Content-Type': 'application/json'})
@@ -74,7 +74,11 @@ def call(method, body=None):
         with urllib.request.urlopen(req) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
-        sys.exit(f'::error::Supabase said {e.code}: {e.read().decode()[:500]}')
+        msg = f'Supabase said {e.code}: {e.read().decode()[:500]}'
+        if fail:
+            sys.exit('::error::' + msg)
+        print('::warning::' + msg)
+        return None
 
 
 def main():
@@ -88,14 +92,30 @@ def main():
         change[f'mailer_subjects_{kind}'] = subject
         change[f'mailer_templates_{kind}_content'] = (PAGE.replace('@@TITLE@@', title).replace('@@TEXT@@', text)
                                                      .replace('@@BUTTON@@', button).replace('@@WHY@@', why))
-    after = call('PATCH', change)
-    print('After: site_url =', after.get('site_url'))
-    print('After: redirect URLs =', after.get('uri_allow_list'))
-    print('Emails updated:', ', '.join(EMAILS))
+    # In parts, so one refusal doesn't stop the rest.
+    links = {k: change.pop(k) for k in ('site_url', 'uri_allow_list')}
+    ok = True
+    after = call('PATCH', links, fail=False)
+    if after:
+        print('After: site_url =', after.get('site_url'))
+        print('After: redirect URLs =', after.get('uri_allow_list'))
+    else:
+        ok = False
+        print('::warning::Login links not changed.')
+    for kind in EMAILS:
+        part = {k: v for k, v in change.items() if f'_{kind}' in k}
+        if call('PATCH', part, fail=False) is None:
+            ok = False
+            print(f'::warning::The {kind} email wasn\'t changed.')
+        else:
+            print('Email updated:', kind)
+    after = call('GET')
     if after.get('smtp_host'):
         print('Sent from your own email server:', after.get('smtp_admin_email'))
     else:
         print('::notice::Emails still come from Supabase\'s built-in sender ("Supabase Auth"). Its name can only change with your own email sender (custom SMTP).')
+    if not ok:
+        sys.exit(1)
 
 
 if __name__ == '__main__':
