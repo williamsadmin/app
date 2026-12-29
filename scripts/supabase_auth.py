@@ -102,6 +102,11 @@ def main():
     else:
         ok = False
         print('::warning::Login links not changed.')
+    if not now.get('smtp_host'):
+        # Supabase's free plan only allows custom emails with your own sender.
+        print('::notice::Login links done. The Homestead emails need your own email sender first (Supabase → Authentication → '
+              'Emails → SMTP settings), as Supabase\'s free plan only allows them with one. Then run this again.')
+        sys.exit(0 if ok else 1)
     for kind in EMAILS:
         part = {k: v for k, v in change.items() if f'_{kind}' in k}
         if call('PATCH', part, fail=False) is None:
