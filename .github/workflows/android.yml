@@ -40,8 +40,9 @@ jobs:
       - id: check
         run: |
           # This repo's files, leaving out the build settings, the stored
-          # keys and the iPhone app, so changing those alone doesn't build.
-          app=$(git ls-tree HEAD | grep -v -P '\t(\.github|signing|ios)$' | git hash-object --stdin)
+          # keys, the iPhone app and the store pictures, so changing those alone
+          # doesn't build.
+          app=$(git ls-tree HEAD | grep -v -P '\t(\.github|signing|ios|store)$' | git hash-object --stdin)
           state="app=$app"
           for repo in home keeper fuel todo gift; do
             sha=$(git ls-remote "https://github.com/williamsadmin/$repo" refs/heads/main | cut -f1)
