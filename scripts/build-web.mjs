@@ -41,7 +41,9 @@ function transform(html, page){
   // (href="…") change, so text like Gift's invite message keeps the web
   // address.
   out = out.replace(/href="https:\/\/(keeper|fuel|todo|gift)\.williamsadmin\.co\.uk\/?([^"]*)"/g, (m, app, rest) => `href="/${app}/index.html${rest}"`);
-  out = out.replace(/href="https:\/\/home\.williamsadmin\.co\.uk\/?([^"]*)"/g, (m, rest) => `href="/index.html${rest}"`);
+  // Only Home's main page (with #… or ?…) is inside the app; other pages
+  // such as /privacy/ stay on the website.
+  out = out.replace(/href="https:\/\/home\.williamsadmin\.co\.uk\/?([#?][^"]*)?"/g, (m, rest) => `href="/index.html${rest || ''}"`);
   // App-only extras (back to Home, small text changes).
   [out, n] = swap(out, '</head>', '<link rel="stylesheet" href="/app-shell.css">\n</head>');
   if(!n) throw new Error(`${page}: </head> not found`);
