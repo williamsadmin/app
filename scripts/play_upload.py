@@ -5,6 +5,7 @@ service account that has been invited to Play Console with permission to
 release to testing tracks (see README).
 
     python3 scripts/play_upload.py path/to/app.aab
+    python3 scripts/play_upload.py --signing    # prints Play's signing key fingerprint
 """
 import json, os, sys, time, urllib.error, urllib.parse, urllib.request
 from cryptography.hazmat.primitives import hashes, serialization
@@ -67,9 +68,40 @@ def release(token, aab, status):
     return code
 
 
+def colons(h):
+    """A SHA-256 as Android and assetlinks.json write it: AB:CD:…"""
+    h = h.strip()
+    if not all(c in '0123456789abcdefABCDEF' for c in h):  # base64 → hex
+        h = base64.urlsafe_b64decode(h + '=' * (-len(h) % 4)).hex()
+    return ':'.join(h[i:i + 2] for i in range(0, len(h), 2)).upper()
+
+
+def signing(token):
+    """Google Play's app signing key fingerprint (Play re-signs every
+    download with it), read from the newest build on internal testing."""
+    edit = call(token, 'POST', f'{API}/edits', {})['id']
+    track = call(token, 'GET', f'{API}/edits/{edit}/tracks/{TRACK}')
+    call(token, 'DELETE', f'{API}/edits/{edit}')
+    codes = sorted({int(c) for r in track.get('releases', []) for c in r.get('versionCodes', [])})
+    if not codes:
+        sys.exit('::error::No build on internal testing yet.')
+    apks = call(token, 'GET', f'{API}/generatedApks/{codes[-1]}')
+    seen = {colons(g['certificateSha256Hash']) for g in apks.get('generatedApks', []) if g.get('certificateSha256Hash')}
+    if not seen:
+        sys.exit(f'::error::Google Play gave no signing fingerprint for build {codes[-1]}: {json.dumps(apks)[:400]}')
+    for fp in seen:
+        print(f'::notice::Google Play app signing key SHA-256 (build {codes[-1]}): {fp}')
+
+
 def main():
     sa = json.loads(os.environ['PLAY_SERVICE_ACCOUNT_JSON'])
     token = access_token(sa)
+    if sys.argv[1:] == ['--signing']:
+        try:
+            signing(token)
+        except PlayError as e:
+            sys.exit(f'::error::Google Play said {e.status}: {e}')
+        return
     try:
         code = release(token, sys.argv[1], 'completed')
         print(f'::notice::Build {code} is in Google Play internal testing. Testers get it from the Play Store in a few minutes.')

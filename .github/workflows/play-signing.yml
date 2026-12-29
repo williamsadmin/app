@@ -1,0 +1,20 @@
+# Shows Google Play's app signing key fingerprint (SHA-256), which goes in
+# home/.well-known/assetlinks.json so friend links open the Play version of
+# the app. Run from Actions → "Play signing key" → Run workflow.
+name: Play signing key
+
+on:
+  workflow_dispatch:
+
+jobs:
+  show:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ask Google Play
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet cryptography
+          "$RUNNER_TEMP/venv/bin/python" scripts/play_upload.py --signing
