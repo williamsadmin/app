@@ -73,7 +73,7 @@ function goHome(){
     }
     // 3. Home's Account and Friends tabs go back to the Home tab; any app goes to Home.
     if(isHome){
-      const other = ['view-account', 'view-friends'].map(id => document.getElementById(id)).find(v => v && !v.hidden);
+      const other = ['view-account', 'view-friends', 'view-admin'].map(id => document.getElementById(id)).find(v => v && !v.hidden);
       return other && typeof window.showTab === 'function' ? () => window.showTab('home') : null;
     }
     return 'home';
@@ -207,6 +207,70 @@ function goHome(){
   addEventListener('touchcancel', () => { if(start && sliding){ paint(0, 200); setTimeout(clean, 210); } start = null; sliding = false; });
   // Back at a page from the back-forward cache: never left slid away.
   addEventListener('pageshow', () => { clean(); busy = false; });
+})();
+
+// ---------- PULL DOWN TO REFRESH ----------
+// At the top of a page, pull down and let go: the page reloads, fetching
+// everything fresh. A circle follows your finger; its arrow turns round
+// once you've pulled far enough. Not from the left edge (that's swipe
+// back), in a pop-up, or inside something scrolled down.
+(function(){
+  const PULL = 70, MAX = 120, EDGE = 30;
+  const box = document.createElement('div');
+  box.className = 'hs-pull';
+  box.setAttribute('aria-hidden', 'true');
+  box.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m6 13 6 6 6-6"/></svg>';
+  document.body.appendChild(box);
+  let start = null, pulling = false, dist = 0, busy = false;
+  function scrolledInside(el){
+    for(; el && el !== document.body && el !== document.documentElement; el = el.parentElement){
+      if(el.scrollTop > 0) return true;
+    }
+    return false;
+  }
+  function paint(d, ms){
+    box.style.transition = ms ? `transform ${ms}ms cubic-bezier(.2,.8,.2,1), opacity ${ms}ms` : 'none';
+    box.style.transform = `translate(-50%, ${d - 50}px)`;
+    box.style.opacity = d > 8 ? Math.min(1, d / PULL) : 0;
+    box.classList.toggle('ready', d >= PULL);
+    box.querySelector('svg').style.transform = `rotate(${d >= PULL ? 180 : Math.round(d / PULL * 150)}deg)`;
+  }
+  addEventListener('touchstart', e => {
+    start = null;
+    if(busy || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    if(t.clientX <= EDGE || window.scrollY > 0) return;
+    if(document.querySelector('dialog[open], .modal.open, .modal.show, .sheet.open')) return;
+    if(e.target.closest('input, textarea, select, [contenteditable]') || scrolledInside(e.target)) return;
+    start = { x: t.clientX, y: t.clientY };
+    pulling = false; dist = 0;
+  }, { passive: true });
+  addEventListener('touchmove', e => {
+    if(!start) return;
+    const t = e.touches[0];
+    const dx = t.clientX - start.x, dy = t.clientY - start.y;
+    if(!pulling){
+      if(Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      if(dy <= 0 || Math.abs(dx) > dy || window.scrollY > 0){ start = null; return; }   // scrolling or swiping
+      pulling = true;
+    }
+    dist = Math.min(MAX, Math.max(0, dy) * 0.55);
+    paint(dist, 0);
+  }, { passive: true });
+  function end(){
+    if(!start) return;
+    start = null;
+    if(!pulling) return;
+    pulling = false;
+    if(dist < PULL){ paint(0, 200); return; }
+    busy = true;
+    box.classList.add('spin');
+    paint(PULL, 150);
+    setTimeout(() => window.location.reload(), 250);
+  }
+  addEventListener('touchend', end);
+  addEventListener('touchcancel', () => { start = null; pulling = false; paint(0, 200); });
+  addEventListener('pageshow', () => { busy = false; box.classList.remove('spin'); paint(0, 0); });
 })();
 
 // ---------- WIDGETS ----------

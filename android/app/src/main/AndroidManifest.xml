@@ -36,6 +36,11 @@
 
         </activity>
 
+        <!-- Saved passwords: shared with home.williamsadmin.co.uk (see its assetlinks.json). -->
+        <meta-data
+            android:name="asset_statements"
+            android:resource="@string/asset_statements" />
+
         <!-- Notifications: the small white house, tinted, and Homestead's channel. -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"

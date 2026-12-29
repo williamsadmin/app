@@ -6,3 +6,11 @@
 .hs-auth-home svg{width:20px;height:20px;}
 /* Nothing can make the page wider than the screen (e.g. while swiping back). */
 html,body{overflow-x:clip;}
+/* Pull down to refresh */
+.hs-pull{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 8px);z-index:2147483645;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:#1B1E27;color:#9AA1B2;border:1px solid #2B2F3A;box-shadow:0 6px 18px rgba(0,0,0,.45);opacity:0;transform:translate(-50%,-50px);pointer-events:none;}
+.hs-pull svg{width:20px;height:20px;transition:transform .15s;}
+.hs-pull.ready{color:#A78BFA;border-color:rgba(167,139,250,.6);}
+.hs-pull.spin svg{display:none;}
+.hs-pull.spin::after{content:'';width:18px;height:18px;border-radius:50%;border:2.5px solid #A78BFA;border-right-color:transparent;animation:hs-spin .7s linear infinite;}
+@keyframes hs-spin{to{transform:rotate(360deg);}}

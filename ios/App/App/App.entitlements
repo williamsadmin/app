@@ -5,6 +5,7 @@
 	<key>com.apple.developer.associated-domains</key>
 	<array>
 		<string>applinks:home.williamsadmin.co.uk</string>
+		<string>webcredentials:home.williamsadmin.co.uk</string>
 	</array>
 	<key>aps-environment</key>
 	<string>production</string>
