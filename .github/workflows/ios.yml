@@ -75,7 +75,7 @@ jobs:
     runs-on: ${{ inputs.mac || 'macos-26' }}
     timeout-minutes: 60
     permissions:
-      contents: write   # to save the encrypted signing certificate (signing/identity.enc)
+      contents: write   # to save the encrypted signing certificate (signing/identity.enc), and the "ios" release note
     env:
       HAS_SIGNING: ${{ secrets.ASC_KEY_P8 != '' && secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.APPLE_TEAM_ID != '' }}
     steps:
@@ -220,6 +220,22 @@ jobs:
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             2>&1 | xcbeautify --renderer github-actions
           echo "::notice::Build $BUILD_NUMBER uploaded. It appears in TestFlight once Apple has processed it (usually 5–30 minutes)."
+
+      # Home in the app reads this, and shows "Update available" to anyone
+      # on an older build, from 20 minutes after the upload (once Apple has
+      # usually finished processing it).
+      - name: Tell the app this build is on TestFlight
+        if: env.HAS_SIGNING == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          notes=$(printf 'Homestead for iPhone. No files here: the app is on TestFlight.\n\nOn TestFlight: build %s since %s' "$BUILD_NUMBER" "$(date -u +%Y-%m-%dT%H:%M:%SZ)")
+          if gh release view ios >/dev/null 2>&1; then
+            gh release edit ios --notes "$notes"
+          else
+            gh release create ios --title "Homestead for iPhone" --notes "$notes" --latest=false
+          fi
 
       # Remember what was built, so tomorrow night's check can skip an
       # unchanged build. Kept on its own branch so main stays tidy.

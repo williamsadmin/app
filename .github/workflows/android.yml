@@ -153,7 +153,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BUILD: ${{ github.run_number }}
         run: |
-          notes="Build $BUILD of Homestead for Android: Homestead.aab, for Google Play Console."
+          # Keep the line saying which build is on Google Play (Home reads it
+          # to offer "Update available"); the next step changes it.
+          play=$(gh release view android --json body --jq .body 2>/dev/null | grep '^On Google Play:' || true)
+          notes=$(printf 'Build %s of Homestead for Android: Homestead.aab, for Google Play Console.' "$BUILD")
+          [ -n "$play" ] && notes=$(printf '%s\n\n%s' "$notes" "$play")
           if gh release view android >/dev/null 2>&1; then
             gh release edit android --notes "$notes"
           else
@@ -169,8 +173,23 @@ jobs:
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
+          set -o pipefail
           [ -x "$RUNNER_TEMP/venv/bin/python" ] || { python3 -m venv "$RUNNER_TEMP/venv"; "$RUNNER_TEMP/venv/bin/pip" install --quiet cryptography; }
-          "$RUNNER_TEMP/venv/bin/python" scripts/play_upload.py build/Homestead.aab
+          "$RUNNER_TEMP/venv/bin/python" scripts/play_upload.py build/Homestead.aab | tee "$RUNNER_TEMP/play.txt"
+
+      # Home in the app reads this line, and shows "Update available" to
+      # anyone on an older build. Only once Google Play has the build.
+      - name: Tell the app this build is on Google Play
+        if: env.HAS_SIGNING == 'true' && env.HAS_PLAY == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ github.run_number }}
+        run: |
+          if ! grep -q "is in Google Play internal testing" "$RUNNER_TEMP/play.txt"; then
+            echo "Not rolled out to testers, so the app isn't told about it."; exit 0
+          fi
+          body=$(gh release view android --json body --jq .body | grep -v '^On Google Play:' | grep -v '^[[:space:]]*$')
+          gh release edit android --notes "$(printf '%s\n\nOn Google Play: build %s since %s' "$body" "$BUILD" "$(date -u +%Y-%m-%dT%H:%M:%SZ)")"
 
       # Remember what was built, so tomorrow night's check can skip an
       # unchanged build. Kept on its own branch so main stays tidy.
