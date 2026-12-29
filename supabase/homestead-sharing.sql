@@ -1,10 +1,10 @@
--- Sharing between people: which Keeper farm you use, and sharing Fuel
+-- Sharing between people: which Keeper smallholding you use, and sharing Fuel
 -- vehicles. Safe to run again.
 
--- ---------- KEEPER: the farm you use, saved on your account ----------
+-- ---------- KEEPER: the smallholding you use, saved on your account ----------
 create table if not exists keeper_prefs (
   user_id uuid primary key default auth.uid() references auth.users(id) on delete cascade,
-  default_flock uuid,            -- the farm's owner: you, or someone who shared theirs
+  default_flock uuid,            -- the smallholding's owner: you, or someone who shared theirs
   updated_at timestamptz not null default now()
 );
 alter table keeper_prefs enable row level security;

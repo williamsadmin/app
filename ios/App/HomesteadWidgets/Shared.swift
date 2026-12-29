@@ -68,7 +68,7 @@ extension WidgetData {
     static let sample = WidgetData(
         todo: TodoData(open: 6, overdue: 1, tasks: [
             TodoTask(title: "Pay road tax", shown: 5, daysLeft: -1, category: "Truck", colour: "#5AA9FF"),
-            TodoTask(title: "Order feed", shown: 5, daysLeft: nil, category: "Farm", colour: "#3DDC97"),
+            TodoTask(title: "Order feed", shown: 5, daysLeft: nil, category: "Smallholding", colour: "#3DDC97"),
             TodoTask(title: "Book MOT", shown: 3, daysLeft: 5, category: "Truck", colour: "#5AA9FF"),
             TodoTask(title: "Paint shed", shown: 1, daysLeft: 10, category: "House", colour: "#F2C94C")
         ]),

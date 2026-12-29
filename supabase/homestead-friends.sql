@@ -4,7 +4,7 @@
 -- Everyone can choose a username. You add a friend by typing their username
 -- exactly (there's no searching or browsing), and they accept. Friends can
 -- then be picked when sharing in the apps (an Occasions list, a vehicle in
--- Fuel, a farm in Keeper), which share by email: so a friend's email is only
+-- Fuel, a smallholding in Keeper), which share by email: so a friend's email is only
 -- visible to the people who've accepted them. Removing a friend stops
 -- everything shared between you.
 
@@ -124,7 +124,7 @@ revoke all on function homestead_friends_list() from public, anon;
 grant execute on function homestead_friends_list() to authenticated;
 
 -- What you and a friend share with each other, both ways: Occasions lists,
--- Fuel vehicles and Keeper farms. Shown in the warning before removing them.
+-- Fuel vehicles and Keeper smallholdings. Shown in the warning before removing them.
 create or replace function homestead_friend_shared(p_id uuid)
 returns jsonb
 language plpgsql
@@ -157,8 +157,8 @@ begin
    where exists (select 1 from fuel_vehicle_shares s where s.vehicle_id = v.id
                   and ((v.owner_id = me and (s.invited_email = their_email or s.accepted_user_id = them))
                     or (v.owner_id = them and (s.invited_email = my_email or s.accepted_user_id = me))));
-  -- Keeper farms
-  select out || coalesce(jsonb_agg(jsonb_build_object('app', 'Keeper', 'name', case when c.owner_id = me then 'Your farm' else 'Their farm' end, 'yours', c.owner_id = me)), '[]')
+  -- Keeper smallholdings
+  select out || coalesce(jsonb_agg(jsonb_build_object('app', 'Keeper', 'name', case when c.owner_id = me then 'Your smallholding' else 'Their smallholding' end, 'yours', c.owner_id = me)), '[]')
     into out
     from collaborators c
    where (c.owner_id = me and (lower(c.invited_email) = their_email or c.accepted_user_id = them))
@@ -170,8 +170,8 @@ revoke all on function homestead_friend_shared(uuid) from public, anon;
 grant execute on function homestead_friend_shared(uuid) to authenticated;
 
 -- Remove a friend, and stop everything shared between you, both ways:
--- they're taken off your Occasions lists, vehicles and farm, and you off
--- theirs. Nothing else is deleted: lists, vehicles, fill-ups and farm
+-- they're taken off your Occasions lists, vehicles and smallholding, and you off
+-- theirs. Nothing else is deleted: lists, vehicles, fill-ups and smallholding
 -- records stay with whoever made them.
 create or replace function homestead_friend_remove(p_id uuid)
 returns jsonb
@@ -202,7 +202,7 @@ begin
   delete from collaborators c
    where (c.owner_id = me and (lower(c.invited_email) = their_email or c.accepted_user_id = them))
       or (c.owner_id = them and (lower(c.invited_email) = my_email or c.accepted_user_id = me));
-  -- Whoever was using the other's farm in Keeper goes back to their own.
+  -- Whoever was using the other's smallholding in Keeper goes back to their own.
   update keeper_prefs set default_flock = user_id, updated_at = now()
    where (user_id = them and default_flock = me) or (user_id = me and default_flock = them);
   delete from homestead_friends where id = p_id;

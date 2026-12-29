@@ -28,7 +28,7 @@ Eggs, fuel costs, to-dos and presents for the whole family, all in one app.
 
 **Full description** (4000):
 
-Homestead brings four handy apps together under one login, for families who keep a few animals, run a car and have a busy household.
+Homestead brings four handy apps together under one login, for families with a smallholding, a car and a busy household.
 
 KEEPER: LOOK AFTER YOUR FLOCK
 • Keep a record of every hen, duck, sheep, goat or cow: breed, age, tag and parents
@@ -54,7 +54,7 @@ OCCASIONS: PRESENTS SORTED
 
 HOME: EVERYTHING TOGETHER
 • The next 7 days from every app on one screen
-• Add family as friends by username, then share lists, cars and your farm
+• Add family as friends by username, then share lists, cars and your smallholding
 • Reminders for things coming up
 • Home screen widgets
 • A calendar feed for your phone's calendar
@@ -74,7 +74,7 @@ Free, with no adverts and no tracking. One account for everything, which you can
 
 **Name** (30): Homestead
 
-**Subtitle** (30): Farm, car, jobs and presents
+**Subtitle** (30): Smallholding, car, jobs, gifts
 
 **Promotional text** (170):
 Eggs, flock records, fuel costs, to-dos and present lists in one app with one login. Share with family and see the week ahead at a glance.
@@ -82,7 +82,7 @@ Eggs, flock records, fuel costs, to-dos and present lists in one app with one lo
 **Description** (4000): the same as Google Play's full description above.
 
 **Keywords** (100):
-chickens,eggs,smallholding,flock,poultry,sheep,fuel,mpg,todo,tasks,gifts,presents,budget,family
+chickens,eggs,hens,flock,poultry,sheep,fuel,mpg,todo,tasks,gifts,presents,budget,family
 
 **Primary category:** Productivity  
 **Secondary category:** Lifestyle  
