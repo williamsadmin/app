@@ -89,6 +89,8 @@ def signing(token):
     seen = {colons(g['certificateSha256Hash']) for g in apks.get('generatedApks', []) if g.get('certificateSha256Hash')}
     if not seen:
         sys.exit(f'::error::Google Play gave no signing fingerprint for build {codes[-1]}: {json.dumps(apks)[:400]}')
+    for r in track.get('releases', []):
+        print(f"Internal testing release {r.get('name')}: {r.get('status')}, builds {r.get('versionCodes')}")
     for fp in seen:
         if len(fp) != 95:
             sys.exit(f'::error::Unexpected fingerprint from Google Play: {apks}')
