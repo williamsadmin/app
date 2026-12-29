@@ -20,7 +20,7 @@ const SHOPS = [
   ['etsy', ['https://www.etsy.com/uk/search?q=mug'], /https:\/\/www\.etsy\.com\/uk\/listing\/\d+/],
   ['next', ['https://www.next.co.uk/search?w=jumper', 'sitemap:https://www.next.co.uk/robots.txt'], /\/style\/[a-z0-9]+\/[a-z0-9]+/i],
   ['boots', ['https://www.boots.com/sitesearch?searchTerm=perfume', 'sitemap:https://www.boots.com/robots.txt'], /https:\/\/www\.boots\.com\/[a-z0-9-]+-\d{8}/],
-  ['halfords', ['https://www.halfords.com/search?q=bike', 'sitemap:https://www.halfords.com/robots.txt'], /\/[a-z0-9-]+\/[a-z0-9-]+-\d{6}\.html/],
+  ['halfords', ['https://www.halfords.com/search?q=bike%20lock', 'sitemap:https://www.halfords.com/robots.txt'], /\/(?:cycling|motoring|tools|camping)[a-z0-9\/-]+-\d{6}\.html/],
   ['lego', ['sitemap:https://www.lego.com/robots.txt'], /\/en-gb\/product\/[a-z0-9-]+/],
   ['hobbycraft', ['https://www.hobbycraft.co.uk/search?q=paint', 'sitemap:https://www.hobbycraft.co.uk/robots.txt'], /\/[a-z0-9-]+\/\d{6,}\.html/],
   ['very', ['https://www.very.co.uk/search/kettle', 'sitemap:https://www.very.co.uk/robots.txt'], /\/[a-z0-9-]+\/\d{10}\.prd/],
@@ -76,7 +76,17 @@ async function direct(url) {
     if (!page.html) return `${page.status} blocked`;
     const out = lp.parsePage(page.html, page.url.toString());
     const robot = /robot|captcha|access denied|sorry|just a moment|attention required|pardon our|interruption/i.test(out.title || '');
-    return `${page.status}${robot ? ' ROBOT' : ''} | ${(out.title || '').slice(0, 45)} | ${out.price != null ? out.price + ' ' + (out.currency || '') : 'no price'} | ${out.image ? 'pic' : 'no pic'} | ${page.html.length}b`;
+    let hints = '';
+    if (out.price == null && !robot) {
+      // Where the page keeps its price, to teach the reader.
+      const h = page.html;
+      const found = [];
+      for (const re of [/"[a-zA-Z]*[pP]rice[a-zA-Z]*"\s*:\s*[^,}\]]{1,40}/g, /£\s?\d[\d,]*(?:\.\d\d)?/g, /<[^>]{0,120}(?:price|Price)[^>]{0,120}>/g]) {
+        for (const m of h.matchAll(re)) { found.push(h.slice(Math.max(0, m.index - 60), m.index + m[0].length + 40).replace(/\s+/g, ' ')); if (found.length % 4 === 0) break; }
+      }
+      hints = '\n      ' + found.slice(0, 12).join('\n      ');
+    }
+    return `${page.status}${robot ? ' ROBOT' : ''} | ${(out.title || '').slice(0, 45)} | ${out.price != null ? out.price + ' ' + (out.currency || '') : 'no price'} | ${out.image ? 'pic' : 'no pic'} | ${page.html.length}b${hints}`;
   } catch (e) { return 'error ' + e.message; }
 }
 const rows = await Promise.all([
