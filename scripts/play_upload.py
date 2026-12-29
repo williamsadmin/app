@@ -70,7 +70,7 @@ def release(token, aab, status):
 
 def colons(h):
     """A SHA-256 as Android and assetlinks.json write it: AB:CD:…"""
-    h = h.strip()
+    h = h.strip().replace(':', '')
     if not all(c in '0123456789abcdefABCDEF' for c in h):  # base64 → hex
         h = base64.urlsafe_b64decode(h + '=' * (-len(h) % 4)).hex()
     return ':'.join(h[i:i + 2] for i in range(0, len(h), 2)).upper()
@@ -90,6 +90,8 @@ def signing(token):
     if not seen:
         sys.exit(f'::error::Google Play gave no signing fingerprint for build {codes[-1]}: {json.dumps(apks)[:400]}')
     for fp in seen:
+        if len(fp) != 95:
+            sys.exit(f'::error::Unexpected fingerprint from Google Play: {apks}')
         print(f'::notice::Google Play app signing key SHA-256 (build {codes[-1]}): {fp}')
 
 
