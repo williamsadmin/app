@@ -202,7 +202,13 @@ export function parsePage(html, finalUrl) {
   };
 }
 
-async function fetchPage(start) {
+export const BROWSER = {
+  'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15',
+  'Accept': 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
+  'Accept-Language': 'en-GB,en;q=0.9',
+};
+
+export async function fetchPage(start, headers = BROWSER) {
   let u = start;
   for (let hop = 0; hop < 5; hop++) {
     if (!(await resolvesPublic(u.hostname))) throw new Error('That link can\'t be opened');
@@ -212,11 +218,7 @@ async function fetchPage(start) {
     try {
       r = await fetch(u.toString(), {
         redirect: 'manual', signal: ctrl.signal,
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15',
-          'Accept': 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
-          'Accept-Language': 'en-GB,en;q=0.9',
-        },
+        headers,
       });
     } finally { clearTimeout(timer); }
     if (r.status >= 300 && r.status < 400 && r.headers.get('location')) {
@@ -274,4 +276,4 @@ export async function handle(req) {
   }
 }
 
-if (globalThis.Deno) Deno.serve(handle);
+if (globalThis.Deno && !globalThis.LINK_PREVIEW_TEST) Deno.serve(handle);

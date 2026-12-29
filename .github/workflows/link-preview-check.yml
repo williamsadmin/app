@@ -1,0 +1,21 @@
+name: Check link autofill
+# Tries reading product pages from real shops, to see which fill in.
+on:
+  workflow_dispatch:
+    inputs:
+      urls:
+        description: Extra product links to try (space-separated)
+        required: false
+        default: ''
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Try the shops
+        env:
+          URLS: ${{ inputs.urls }}
+        run: deno run -A scripts/check-link-preview.mjs
