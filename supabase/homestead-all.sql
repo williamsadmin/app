@@ -14,7 +14,7 @@
 --   homestead-friends.sql        Friends (usernames, and picking friends to share with)
 --   homestead-friends-block.sql  blocking people in Friends
 --   homestead-admin.sql          the Admin tab in Home (admins and test accounts)
---   homestead-notifications-urgent.sql  the Time Sensitive switch
+--   homestead-notifications-urgent.sql  the Time Sensitive switch, everything else on by default
 --
 -- Needs the apps' own tables first (each app's db-setup.sql), which you've
 -- already run.
@@ -2463,6 +2463,25 @@ grant execute on function wishlist_sent_to_me() to authenticated;
 
 -- ======== homestead-notifications-urgent.sql ========
 alter table homestead_notification_settings add column if not exists urgent boolean not null default false;
+
+alter table homestead_notification_settings alter column evening set default true;
+
+-- Everyone gets a settings row, so the defaults above are what's used.
+-- Existing people without one now; new people when their phone is added.
+insert into homestead_notification_settings (user_id)
+  select distinct d.user_id from homestead_devices d
+  on conflict (user_id) do nothing;
+create or replace function homestead_default_notification_settings()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into homestead_notification_settings (user_id) values (new.user_id) on conflict (user_id) do nothing;
+  return new;
+end;
+$$;
+revoke all on function homestead_default_notification_settings() from public, anon, authenticated;
+drop trigger if exists homestead_devices_default_settings on homestead_devices;
+create trigger homestead_devices_default_settings after insert on homestead_devices
+  for each row execute function homestead_default_notification_settings();
 
 -- The phones whose owner turned it on. Only the notify function (which
 -- holds the secret) can ask.
