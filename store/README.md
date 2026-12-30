@@ -149,3 +149,27 @@ buyer. It's off until the IDs are filled in at the top of
 
 The wishlist page then shows the commission note (and Amazon's required
 "As an Amazon Associate…" line) under lists with shop links.
+
+## Login emails (from Homestead, not Supabase)
+
+Sign-up, password reset and other login emails come from Supabase. Until
+it has its own email sender they come from "Supabase Auth" with Supabase's
+plain wording, and Supabase's free plan won't use the Homestead design
+(scripts/supabase_auth.py) without one. Resend is free for this (3,000
+emails a month) and is what Supabase suggests.
+
+1. resend.com → sign up → Domains → Add domain: `williamsadmin.co.uk`
+   (region: Ireland). It lists a few DNS records (DKIM, SPF and MX on a
+   `send.` name). Add them where the domain's DNS is managed. They don't
+   touch the email you already receive. Wait for "Verified".
+2. Resend → API Keys → Create: name "Supabase", permission "Sending
+   access", domain `williamsadmin.co.uk`. Copy it (shown once).
+3. Supabase → Authentication → Emails → SMTP Settings → Enable custom SMTP:
+   - Sender email: `no-reply@williamsadmin.co.uk`
+   - Sender name: `Homestead`
+   - Host: `smtp.resend.com`, Port: `465`
+   - Username: `resend`, Password: the API key
+   Save. (Then Authentication → Rate limits: emails an hour can go up from
+   Supabase's built-in 2, e.g. 30.)
+4. Actions → Supabase functions → Run workflow. It puts in the Homestead
+   wording and design for every login email.
