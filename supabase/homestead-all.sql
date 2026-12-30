@@ -14,6 +14,7 @@
 --   homestead-friends.sql        Friends (usernames, and picking friends to share with)
 --   homestead-friends-block.sql  blocking people in Friends
 --   homestead-admin.sql          the Admin tab in Home (admins and test accounts)
+--   homestead-notifications-urgent.sql  the Time Sensitive switch
 --
 -- Needs the apps' own tables first (each app's db-setup.sql), which you've
 -- already run.
@@ -2459,5 +2460,27 @@ grant execute on function wishlist_new_link(uuid) to authenticated;
 grant execute on function wishlist_send(uuid, uuid) to authenticated;
 grant execute on function wishlist_sent_to(uuid) to authenticated;
 grant execute on function wishlist_sent_to_me() to authenticated;
+
+-- ======== homestead-notifications-urgent.sql ========
+alter table homestead_notification_settings add column if not exists urgent boolean not null default false;
+
+-- The phones whose owner turned it on. Only the notify function (which
+-- holds the secret) can ask.
+create or replace function homestead_urgent_tokens(p_secret text)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if p_secret is null or p_secret <> (select value from homestead_config where key = 'notify_secret') then
+    raise exception 'Not allowed';
+  end if;
+  return coalesce((
+    select jsonb_agg(distinct d.push_token)
+      from homestead_devices d
+      join homestead_notification_settings s on s.user_id = d.user_id and s.urgent
+     where d.push_token is not null), '[]'::jsonb);
+end;
+$$;
+revoke all on function homestead_urgent_tokens(text) from public;
+grant execute on function homestead_urgent_tokens(text) to anon;
 
 notify pgrst, 'reload schema';

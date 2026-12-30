@@ -79,6 +79,8 @@ async function sendApple(n, token) {
         sound: 'default',
         'thread-id': n.thread || 'homestead',
         'interruption-level': n.time_sensitive ? 'time-sensitive' : 'active',
+        // Time Sensitive ones go first in iPhone's notification summary too.
+        ...(n.time_sensitive ? { 'relevance-score': 1 } : {}),
       },
       path: n.path || '/index.html',
     }),
@@ -100,7 +102,12 @@ async function sendAndroid(n, fcm) {
         data: { path: n.path || '/index.html' },
         android: {
           priority: 'HIGH',
-          notification: { channel_id: 'homestead', tag: n.thread || 'homestead', default_sound: true },
+          notification: {
+            channel_id: 'homestead', tag: n.thread || 'homestead', default_sound: true,
+            // "Time Sensitive" switched on: as high as Android allows, and
+            // shown in full on the lock screen.
+            ...(n.time_sensitive ? { notification_priority: 'PRIORITY_MAX', visibility: 'PUBLIC' } : {}),
+          },
         },
       },
     }),
@@ -152,6 +159,15 @@ export async function handle(req) {
   if (!res.ok) return json({ error: 'Not allowed' }, 401);
   const list = await res.json();
   if (!Array.isArray(list) || list.length === 0) return json({ sent: 0 });
+
+  // Who switched on "Time Sensitive" in Home -> Account -> Notifications
+  // (homestead-notifications-urgent.sql): theirs all go as Time Sensitive,
+  // everyone else's normally. Until that SQL is run, as the list says.
+  const ur = await rpc('homestead_urgent_tokens', { p_secret: secret }).catch(() => null);
+  if (ur && ur.ok) {
+    const urgent = new Set(await ur.json().catch(() => []));
+    for (const n of list) n.time_sensitive = urgent.has(n.token);
+  }
 
   let sent = 0;
   const failed = [];
