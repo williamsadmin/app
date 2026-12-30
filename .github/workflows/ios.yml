@@ -8,7 +8,10 @@
 # here or in any of the five website repos since the last build. Pushes
 # don't start a build, so several changes go into one. To build straight
 # away: Actions → iOS build → Run workflow (always builds; there you can
-# also pick the older Intel Macs, for when the newest are hard to get).
+# also pick the older Intel Macs, for when the newest are hard to get, and
+# tick "Also send to external testers"). Every build goes to the internal
+# Family group; only ticked ones (or "Send to external testers" run by
+# hand) go to external testers.
 name: iOS build
 
 on:
@@ -23,6 +26,14 @@ on:
         options:
           - macos-26         # newest Xcode and iOS SDK (overnight builds use these)
           - macos-15-intel   # older, easier to get; Xcode 26 / older SDK
+      external:
+        description: Also send to external testers (and Apple's beta review)
+        type: boolean
+        default: false
+      notes:
+        description: What to Test, for external testers (optional)
+        required: false
+        default: ''
 
 concurrency:
   group: ios-build
@@ -76,6 +87,7 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: write   # to save the encrypted signing certificate (signing/identity.enc), and the "ios" release note
+      actions: write    # to start "Send to external testers" when that box is ticked
     env:
       HAS_SIGNING: ${{ secrets.ASC_KEY_P8 != '' && secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.APPLE_TEAM_ID != '' }}
     steps:
@@ -236,6 +248,19 @@ jobs:
           else
             gh release create ios --title "Homestead for iPhone" --notes "$notes" --latest=false
           fi
+
+      # Ticked "Also send to external testers": that runs on its own (on a
+      # cheaper Linux machine), waiting for Apple to process this build.
+      # Every build goes to the internal Family group whatever.
+      - name: Send to external testers
+        if: env.HAS_SIGNING == 'true' && github.event_name == 'workflow_dispatch' && inputs.external
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_NUMBER: ${{ github.run_number }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          gh workflow run testflight-external.yml --ref "$GITHUB_REF_NAME" -f build="$BUILD_NUMBER" -f notes="$NOTES"
+          echo "::notice::Build $BUILD_NUMBER will go to external testers and Apple's beta review once Apple has processed it (see Send to external testers)."
 
       # Remember what was built, so tomorrow night's check can skip an
       # unchanged build. Kept on its own branch so main stays tidy.

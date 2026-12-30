@@ -1,0 +1,37 @@
+# Sends an iPhone build to the External Testers group and Apple's beta
+# review. Every build goes to the internal Family group anyway; this is
+# only for external testers. Run it by hand (Actions -> Send to external
+# testers -> Run workflow), or tick "Also send to external testers" when
+# running the iOS build and it runs once the build is uploaded.
+name: Send to external testers
+
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Build number, or latest
+        default: latest
+      notes:
+        description: What to Test (leave empty for the usual note)
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet pyjwt cryptography
+      - name: Send to external testers
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          BUILD: ${{ inputs.build }}
+          NOTES: ${{ inputs.notes }}
+          WAIT_MINUTES: '60'
+        run: python3 .github/scripts/testflight_external.py
