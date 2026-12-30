@@ -4,14 +4,19 @@
 # and uploaded to TestFlight. Without them it only checks that the app
 # compiles (for the iPhone simulator).
 #
+# Internal builds use each website repo's "next" branch: changes waiting
+# to go out, which the live websites (main) don't have yet. Builds ticked
+# "Also send to external testers" use main, after next has been released
+# to it (see RELEASING.md). A repo with no next branch counts as main.
+#
 # Runs every night, when GitHub's Macs are quieter, if anything has changed
-# here or in any of the five website repos since the last build. Pushes
-# don't start a build, so several changes go into one. To build straight
-# away: Actions → iOS build → Run workflow (always builds; there you can
-# also pick the older Intel Macs, for when the newest are hard to get, and
-# tick "Also send to external testers"). Every build goes to the internal
-# Family group; only ticked ones (or "Send to external testers" run by
-# hand) go to external testers.
+# here or in any of the five website repos' next branches since the last
+# build. Pushes don't start a build, so several changes go into one. To
+# build straight away: Actions → iOS build → Run workflow (always builds;
+# there you can also pick the older Intel Macs, for when the newest are hard
+# to get, and tick "Also send to external testers"). Every build goes to the
+# internal Family group; only ticked ones (or "Send to external testers" run
+# by hand) go to external testers.
 name: iOS build
 
 on:
@@ -61,8 +66,12 @@ jobs:
           # a new build.
           app=$(git ls-tree HEAD | grep -v -P '\t(\.github|signing|android|store)$' | git hash-object --stdin)
           state="app=$app"
+          # External builds are what the websites have (main); internal ones
+          # what's coming next (next, or main where there's no next).
+          if [ "${{ inputs.external }}" = "true" ]; then src=main; else src=next; fi
           for repo in home keeper fuel todo gift; do
-            sha=$(git ls-remote "https://github.com/williamsadmin/$repo" refs/heads/main | cut -f1)
+            sha=$(git ls-remote "https://github.com/williamsadmin/$repo" "refs/heads/$src" | cut -f1)
+            [ -n "$sha" ] || sha=$(git ls-remote "https://github.com/williamsadmin/$repo" refs/heads/main | cut -f1)
             [ -n "$sha" ] || { echo "::error::Couldn't find williamsadmin/$repo"; exit 1; }
             echo "$repo=$sha" >> "$GITHUB_OUTPUT"
             state="$state $repo=$sha"

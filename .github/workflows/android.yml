@@ -8,14 +8,13 @@
 # internal testing. Notifications need the GOOGLE_SERVICES_JSON secret
 # (Firebase's settings file); without it the app works but doesn't ask.
 #
-# Runs every night if anything has changed here or in any of the five
-# website repos since the last Android build. To build straight away:
-# Actions → Android build → Run workflow (always builds).
+# Only built when a release goes out to testers (see RELEASING.md), from
+# the websites' main branches, so Google Play testers get the same as the
+# websites and iPhone external testers. No nightly builds: Actions →
+# Android build → Run workflow.
 name: Android build
 
 on:
-  schedule:
-    - cron: '47 2 * * *'   # 2:47am UK time in winter, 3:47am in summer (cron is UTC)
   workflow_dispatch:
 
 concurrency:
