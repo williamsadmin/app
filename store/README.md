@@ -67,7 +67,7 @@ HOME: EVERYTHING TOGETHER
 • A calendar feed for your phone's calendar
 • Keeps working without signal, and catches up when you're back online
 
-Free, with no adverts and no tracking. One account for everything, which you can delete at any time from Home → Account.
+Free for everyone, with no adverts and no tracking. Optional tips in Home → Account help cover the running costs, and unlock nothing: everyone gets everything. One account for everything, which you can delete at any time from Home → Account.
 
 **Category:** Productivity  
 **Tags:** Productivity, Lifestyle  
@@ -103,3 +103,48 @@ chickens,eggs,hens,flock,poultry,sheep,fuel,mpg,todo,tasks,gifts,presents,wishli
 **App Privacy** (the same answers as Google's data safety form): data linked
 to you, used for app functionality, not used for tracking: Email address,
 Name, User ID, Other financial info, Other user content, Device ID.
+
+---
+
+## Tips (in-app purchases)
+
+Homestead stays free; tips are optional and unlock nothing. They appear in
+Home → Account → Support Homestead once the products below exist in both
+stores (until then the section stays hidden).
+
+First, once only: App Store Connect → Business → sign the **Paid Apps
+agreement** and add bank and tax details (then join the **App Store Small
+Business Program**, so Apple takes 15%); Play Console → **Set up a payments
+profile**.
+
+Make three **consumable** products with exactly these IDs:
+
+| Product ID | Name | Price |
+|---|---|---|
+| `tip_small` | Small tip | £1.99 |
+| `tip_medium` | Tip | £4.99 |
+| `tip_large` | Big tip | £9.99 |
+
+- **App Store Connect** → the app → Monetization → In-App Purchases → +,
+  type **Consumable**. Description: "A one-off tip towards Homestead's
+  running costs. It doesn't unlock anything." Add a screenshot of the
+  Support Homestead section, and the review note: "A tip jar: Homestead is
+  free and tips unlock nothing." The first ones are sent for review with
+  the next version you submit; on TestFlight they work straight away with
+  a sandbox account.
+- **Play Console** → Monetize with Play → Products → **One-time products**
+  → Create, same IDs, names and prices, then Activate.
+
+## Shop links (commission)
+
+Wishlists' shop links can earn a small commission, at no cost to the
+buyer. It's off until the IDs are filled in at the top of
+`home/wishlist/index.html` (`SHOP_IDS`):
+
+- **Amazon Associates UK** (affiliate-program.amazon.co.uk): the tracking
+  ID, e.g. `homestead-21`.
+- **Skimlinks** (skimlinks.com, publishers): the publisher ID; it covers
+  Argos, John Lewis, Currys and thousands of other shops with one sign-up.
+
+The wishlist page then shows the commission note (and Amazon's required
+"As an Amazon Associate…" line) under lists with shop links.
