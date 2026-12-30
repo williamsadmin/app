@@ -1,0 +1,25 @@
+# Where the iPhone builds are with Apple's TestFlight: beta review, whether
+# testers can install them, and each tester group. It only asks Apple and
+# changes nothing. Actions -> TestFlight status -> Run workflow, then open
+# the run to see the table.
+name: TestFlight status
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet pyjwt cryptography
+      - name: Ask Apple
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: python3 .github/scripts/testflight_status.py
