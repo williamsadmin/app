@@ -33,6 +33,7 @@ Homestead brings five handy apps together under one login, for families with a s
 KEEPER: LOOK AFTER YOUR FLOCK
 • Keep a record of every hen, duck, sheep, goat or cow: breed, age, tag and parents
 • Log each day's eggs and see weekly totals and averages
+• Track your feed: see when it'll run out and how much to buy before the shops close
 • Keep track of your sales and customers, including any debts or debtors
 • Health checks, treatments and withdrawal dates
 • Purchases, running costs and holding movements
