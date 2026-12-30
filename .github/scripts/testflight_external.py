@@ -127,6 +127,7 @@ def main():
 
     # 4. Apple's beta review.
     review = api('GET', f'/v1/builds/{build}/betaAppReviewSubmission')['data']
+    approved = bool(review) and review['attributes'].get('betaReviewState') == 'APPROVED'
     if review:
         print(f"Already sent for review: {review['attributes'].get('betaReviewState')}.")
     else:
@@ -134,7 +135,9 @@ def main():
             'type': 'betaAppReviewSubmissions', 'relationships': {'build': {'data': {'type': 'builds', 'id': build}}}}})
         print('Sent to Apple for beta review.')
 
-    msg = (f'Build {number} is in {group_name} and with Apple for beta review. '
+    msg = (f'Build {number} is in {group_name} and Apple has approved it, so external testers can install it now.'
+           if approved else
+           f'Build {number} is in {group_name} and with Apple for beta review. '
            'External testers get it once Apple approves (often within hours now the first build is approved).')
     print(f'::notice::{msg}')
     summary = os.environ.get('GITHUB_STEP_SUMMARY')
