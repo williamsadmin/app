@@ -11,6 +11,7 @@ email is shown.
 Needs ASC_KEY_P8, ASC_KEY_ID and ASC_ISSUER_ID. Python packages: pyjwt,
 cryptography.
 """
+import datetime
 import json
 import os
 import sys
@@ -40,6 +41,14 @@ WORDS = {
 
 def word(v):
     return WORDS.get(v, (v or '-').replace('_', ' ').capitalize())
+
+
+def uk_time(v):
+    # Apple gives US Pacific time; show UK time (UTC, or BST in summer).
+    if not v:
+        return ''
+    t = datetime.datetime.fromisoformat(v.replace('Z', '+00:00')).astimezone(datetime.timezone.utc)
+    return t.strftime('%d %b %H:%M') + ' UTC'
 
 
 def token():
@@ -74,7 +83,8 @@ def main():
     lines = ['## Homestead on TestFlight', '',
              '| Build | Uploaded | Apple beta review | External testers | Internal testers |',
              '|---|---|---|---|---|']
-    builds = get('/v1/builds', **{'filter[app]': app, 'sort': '-uploadedDate', 'limit': '6',
+    # Newest by build number: a build Apple is still processing may have no upload date yet.
+    builds = get('/v1/builds', **{'filter[app]': app, 'sort': '-version', 'limit': '6',
                                   'fields[builds]': 'version,uploadedDate,processingState,expired'})['data']
     for b in builds:
         a = b['attributes']
@@ -88,7 +98,7 @@ def main():
         intl = 'Expired' if a.get('expired') else word(d.get('internalBuildState'))
         if a.get('processingState') not in (None, 'VALID'):
             ext = intl = word(a['processingState'])
-        lines.append(f"| {a.get('version')} | {(a.get('uploadedDate') or '')[:16].replace('T', ' ')} | {rv} | {ext} | {intl} |")
+        lines.append(f"| {a.get('version')} | {uk_time(a.get('uploadedDate')) or 'Processing'} | {rv} | {ext} | {intl} |")
 
     lines += ['', '| Tester group | Kind | Testers | Builds in it | Public link |', '|---|---|---|---|---|']
     groups = get('/v1/betaGroups', **{'filter[app]': app, 'limit': '50',
