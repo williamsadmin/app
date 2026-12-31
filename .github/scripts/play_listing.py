@@ -27,8 +27,6 @@ def main():
         details = call(token, 'GET', f'{API}/edits/{edit}/details')
         lang = details.get('defaultLanguage') or 'en-GB'
         print('Default language:', lang)
-        call(token, 'PATCH', f'{API}/edits/{edit}/details',
-             {'contactEmail': text['contactEmail'], 'contactWebsite': text['contactWebsite'], 'defaultLanguage': lang})
         call(token, 'PUT', f'{API}/edits/{edit}/listings/{lang}',
              {'language': lang, 'title': text['title'], 'shortDescription': text['shortDescription'],
               'fullDescription': text['fullDescription']})
@@ -43,10 +41,21 @@ def main():
             call(token, 'POST', f'{API}/edits/{edit}:commit')
             print('::notice::Store listing saved and sent to Google.')
         except PlayError as e:
-            if 'changesNotSentForReview' not in str(e):
-                raise
+            print('Commit said', e.status, e)
             call(token, 'POST', f'{API}/edits/{edit}:commit?changesNotSentForReview=true')
             print('::notice::Store listing saved. Send it for review in Play Console → Publishing overview.')
+        # Contact details are a separate setting: try them on their own.
+        try:
+            edit = call(token, 'POST', f'{API}/edits', {})['id']
+            call(token, 'PATCH', f'{API}/edits/{edit}/details',
+                 {'contactEmail': text['contactEmail'], 'contactWebsite': text['contactWebsite'], 'defaultLanguage': lang})
+            try:
+                call(token, 'POST', f'{API}/edits/{edit}:commit')
+            except PlayError:
+                call(token, 'POST', f'{API}/edits/{edit}:commit?changesNotSentForReview=true')
+            print('Contact details saved.')
+        except PlayError as e:
+            print(f'::warning::Contact details not saved ({e.status}: {e}). Add them in Play Console → Store settings.')
     except PlayError as e:
         try:
             call(token, 'DELETE', f'{API}/edits/{edit}')
