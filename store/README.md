@@ -10,6 +10,7 @@ records.
 | `play-feature-graphic-1024x500.png` | Play Console → Store listing → Feature graphic |
 | `play-phone/*.png` (1080 × 1920) | Play Console → Store listing → Phone screenshots, in number order (8, Google's limit) |
 | `apple-6.9in/*.png` (1290 × 2796) | App Store Connect → the version → iPhone 6.9" Display, in number order |
+| `apple-header/universal-5244x2950.png` | App Store Connect → Product Page Information → Header, then tick "Use header asset in search results" (optional). `header-3840x1646.png` and `search-3840x2560.png` are for one place each. |
 
 Apple scales the 6.9" screenshots down for smaller iPhones, so only that
 size is needed. The App Store icon comes from the app itself.
