@@ -14,7 +14,7 @@ const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const SOURCES = path.resolve(ROOT, process.env.SOURCES || 'sources');
 const OUT = path.join(ROOT, 'www');
 const APPS = ['keeper', 'fuel', 'todo', 'gift'];
-const HOME_PAGES = ['wishlist'];   // pages in Home's own site that are part of the app
+const HOME_PAGES = ['wishlist', 'tournaments'];   // pages in Home's own site that are part of the app
 const COPY = /\.(png|jpe?g|svg|webp|ico|webmanifest|json|js)$/i; // index.html is handled separately
 const SKIP = ['sw.js'];   // the websites' service workers aren't used in the app
 
@@ -74,7 +74,8 @@ function build(){
     // One offline.js for the whole app (Home's), so every part behaves the same.
     fs.copyFileSync(path.join(SOURCES, 'home', 'offline.js'), path.join(dir, 'offline.js'));
   }
-  // Wishlists lives in Home's site (home.williamsadmin.co.uk/wishlist/) and
+  // Wishlists and Tournaments live in Home's site (home.williamsadmin.co.uk/wishlist/,
+  // /tournaments/) and
   // uses Home's offline.js and icons (../offline.js, ../icons/).
   for(const sub of HOME_PAGES){
     const src = path.join(SOURCES, 'home', sub, 'index.html');

@@ -33,6 +33,7 @@
                 <data android:host="home.williamsadmin.co.uk" />
                 <data android:pathPrefix="/add" />
                 <data android:pathPrefix="/wishlist" />
+                <data android:pathPrefix="/tournaments" />
             </intent-filter>
 
         </activity>

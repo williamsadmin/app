@@ -398,7 +398,8 @@ function goHome(){
 
 // ---------- LINKS THAT OPEN THE APP ----------
 // "Add me as a friend" links (home.williamsadmin.co.uk/add/#username) and
-// wishlists (home.williamsadmin.co.uk/wishlist/?l=…) open
+// wishlists (home.williamsadmin.co.uk/wishlist/?l=…) and tournament invites
+// (home.williamsadmin.co.uk/tournaments/?join=…) open
 // the app when it's installed (Universal Links / App Links). Show them in
 // the app's own Home → Friends, as the website would.
 (function(){
@@ -426,16 +427,27 @@ function goHome(){
       return /^[\w-]{6,64}$/.test(code) ? code : '';
     } catch(e){ return null; }
   }
+  // Tournament invites open in the app's Tournaments, to join.
+  function tournamentFrom(url){
+    try{
+      const u = new URL(url);
+      if(u.hostname !== 'home.williamsadmin.co.uk' || !/^\/tournaments\/?(index\.html)?$/.test(u.pathname)) return null;
+      const code = (u.searchParams.get('join') || '').trim();
+      return /^[\w-]{6,64}$/.test(code) ? code : '';
+    } catch(e){ return null; }
+  }
   function open(url, fresh){
     const name = friendFrom(url);
     const wish = name === null ? wishlistFrom(url) : null;
-    if(name === null && wish === null) return;
+    const tour = name === null && wish === null ? tournamentFrom(url) : null;
+    if(name === null && wish === null && tour === null) return;
     let seen = {};
     try{ seen = JSON.parse(sessionStorage.getItem(SEEN) || '{}'); } catch(e){}
     if(seen[url] && (!fresh || Date.now() - seen[url] < 4000)) return;
     seen[url] = Date.now();
     try{ sessionStorage.setItem(SEEN, JSON.stringify(seen)); } catch(e){}
     if(wish !== null){ window.location.href = '/wishlist/index.html' + (wish ? '?l=' + encodeURIComponent(wish) : ''); return; }
+    if(tour !== null){ window.location.href = '/tournaments/index.html' + (tour ? '?join=' + encodeURIComponent(tour) : ''); return; }
     window.location.href = '/index.html' + (name ? '?add=' + encodeURIComponent(name) : '#friends');
   }
   App.addListener('appUrlOpen', e => e && e.url && open(e.url, true)).catch(() => {});
