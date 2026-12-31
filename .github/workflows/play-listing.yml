@@ -1,0 +1,21 @@
+# Puts Homestead's Google Play store listing in place (name, descriptions,
+# icon, feature graphic, screenshots) from store/. Run by hand: Actions →
+# Play store listing → Run workflow.
+name: Play store listing
+
+on:
+  workflow_dispatch:
+
+jobs:
+  listing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Update the listing
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          [ -n "$PLAY_SERVICE_ACCOUNT_JSON" ] || { echo "::error::No PLAY_SERVICE_ACCOUNT_JSON secret."; exit 1; }
+          python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install --quiet cryptography
+          "$RUNNER_TEMP/venv/bin/python" .github/scripts/play_listing.py
