@@ -63,7 +63,8 @@ WISHLISTS: NOTHING BOUGHT TWICE
 HOME: EVERYTHING TOGETHER
 • The next 7 days from every app on one screen
 • Add family as friends by username, then share lists, cars and your smallholding
-• Reminders for things coming up
+• Only use what you need: turn off any app you don't, and Keeper starts off
+• A morning and evening summary, with just what you choose, plus reminders when a task starts or is due
 • Home screen widgets
 • A calendar feed for your phone's calendar
 • Keeps working without signal, and catches up when you're back online
