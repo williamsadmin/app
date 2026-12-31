@@ -8,7 +8,7 @@ records.
 |---|---|
 | `play-icon-512.png` | Play Console → Store listing → App icon |
 | `play-feature-graphic-1024x500.png` | Play Console → Store listing → Feature graphic |
-| `play-phone/*.png` (1080 × 1920) | Play Console → Store listing → Phone screenshots, in number order |
+| `play-phone/*.png` (1080 × 1920) | Play Console → Store listing → Phone screenshots, in number order (8, Google's limit) |
 | `apple-6.9in/*.png` (1290 × 2796) | App Store Connect → the version → iPhone 6.9" Display, in number order |
 
 Apple scales the 6.9" screenshots down for smaller iPhones, so only that
@@ -24,11 +24,11 @@ https://home.williamsadmin.co.uk/about/
 **App name** (30): Homestead
 
 **Short description** (80):
-Eggs, fuel costs, to-dos, presents and wishlists for the family, all in one app.
+Eggs, fuel, to-dos, presents, wishlists and leagues for the family, in one app.
 
 **Full description** (4000):
 
-Homestead brings five handy apps together under one login, for families with a smallholding, a car and a busy household.
+Homestead brings six handy apps together under one login, for families with a smallholding, a car and a busy household.
 
 KEEPER: LOOK AFTER YOUR FLOCK
 • Keep a record of every hen, duck, sheep, goat or cow: breed, age, tag and parents
@@ -60,6 +60,13 @@ WISHLISTS: NOTHING BOUGHT TWICE
 • They reserve what they're buying, as a guest or logged in, and it's hidden from everyone else
 • No spoilers: you don't see what's been reserved unless you choose to
 
+TOURNAMENTS: LEAGUES AND SWEEPSTAKES
+• Run a league for darts, pool or anything: the fixtures are made for you
+• Players put in their scores and the other player agrees them, with a live table
+• Write down how it's played (501, double out...) and choose the prizes
+• Sweepstakes for big events: a random draw, who's in or out, and guests for anyone without the app
+• A treasurer ticks off who's paid, and a weekly round-up tells everyone how it's going
+
 HOME: EVERYTHING TOGETHER
 • The next 7 days from every app on one screen
 • Add family as friends by username, then share lists, cars and your smallholding
@@ -86,12 +93,12 @@ Free for everyone, with no adverts and no tracking. Optional tips in Home → Ac
 **Subtitle** (30): Smallholding, car, jobs, gifts
 
 **Promotional text** (170):
-Eggs, flock records, fuel costs, to-dos, present lists and wishlists in one app with one login. Share with family and see the week ahead at a glance.
+Eggs, flock records, fuel costs, to-dos, present lists, wishlists and leagues in one app with one login. Share with family and see the week ahead at a glance.
 
 **Description** (4000): the same as Google Play's full description above.
 
 **Keywords** (100):
-chickens,eggs,hens,flock,poultry,sheep,fuel,mpg,todo,tasks,gifts,presents,wishlist,budget,family
+chickens,eggs,hens,flock,poultry,sheep,fuel,mpg,todo,tasks,gifts,wishlist,league,darts,sweepstake
 
 **Primary category:** Productivity  
 **Secondary category:** Lifestyle  
