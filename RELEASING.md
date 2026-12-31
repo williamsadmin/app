@@ -32,3 +32,12 @@ Supabase is shared by the websites and both apps at once, so a schema
 change reaches everyone straight away. Only make changes that the live
 websites keep working with (add tables and columns; don't remove or rename
 until the release that stops using them has gone external).
+
+## New apps
+
+A new app starts **on** for everyone, current accounts included: add its
+`homestead_apps` column with `default true` (and set it true on existing
+rows), keep `homestead_app_on`'s fallback at true, and give it `true` in
+Home's `ALL_APPS`. Anyone can turn it off in Account → Your apps. (Keeper
+is the one exception: it starts off in a new account's setup, unless
+they've been invited to someone's smallholding.)
