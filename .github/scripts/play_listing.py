@@ -42,6 +42,8 @@ def main():
             print('::notice::Store listing saved and sent to Google.')
         except PlayError as e:
             print('Commit said', e.status, e)
+            if e.status == 403:
+                raise
             call(token, 'POST', f'{API}/edits/{edit}:commit?changesNotSentForReview=true')
             print('::notice::Store listing saved. Send it for review in Play Console → Publishing overview.')
         # Contact details are a separate setting: try them on their own.
@@ -61,9 +63,15 @@ def main():
             call(token, 'DELETE', f'{API}/edits/{edit}')
         except PlayError:
             pass
-        hint = (' The service account needs "Manage store presence": Play Console → Users and permissions → '
-                'the service account → App permissions → Homestead.') if e.status == 403 else ''
-        sys.exit(f'::error::Google Play said {e.status}: {e}.{hint}')
+        if e.status == 403 or 'permission' in str(e).lower():
+            # Not allowed (yet): Google can take a while to apply a new
+            # permission. A warning rather than a failure, so retries don't
+            # send a "run failed" email each time.
+            print('::warning::Google Play hasn\'t allowed the store listing yet (needs "Manage store presence": '
+                  'Play Console → Users and permissions → the service account → App permissions → Homestead). Nothing was changed.')
+            print('NOT_ALLOWED_YET')
+            return
+        sys.exit(f'::error::Google Play said {e.status}: {e}.')
 
 
 if __name__ == '__main__':
