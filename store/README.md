@@ -158,14 +158,14 @@ plain wording, and Supabase's free plan won't use the Homestead design
 (scripts/supabase_auth.py) without one. Resend is free for this (3,000
 emails a month) and is what Supabase suggests.
 
-1. resend.com → sign up → Domains → Add domain: `williamsadmin.co.uk`
+1. resend.com → sign up → Domains → Add domain: `mail.williamsadmin.co.uk`
    (region: Ireland). It lists a few DNS records (DKIM, SPF and MX on a
-   `send.` name). Add them where the domain's DNS is managed. They don't
+   `send.mail` name; DNS is at IONOS). IONOS already has DMARC. They don't
    touch the email you already receive. Wait for "Verified".
 2. Resend → API Keys → Create: name "Supabase", permission "Sending
-   access", domain `williamsadmin.co.uk`. Copy it (shown once).
+   access", domain `mail.williamsadmin.co.uk`. Copy it (shown once).
 3. Supabase → Authentication → Emails → SMTP Settings → Enable custom SMTP:
-   - Sender email: `no-reply@williamsadmin.co.uk`
+   - Sender email: `no-reply@mail.williamsadmin.co.uk`
    - Sender name: `Homestead`
    - Host: `smtp.resend.com`, Port: `465`
    - Username: `resend`, Password: the API key
@@ -173,3 +173,8 @@ emails a month) and is what Supabase suggests.
    Supabase's built-in 2, e.g. 30.)
 4. Actions → Supabase functions → Run workflow. It puts in the Homestead
    wording and design for every login email.
+
+Done on 31 December 2026: mail.williamsadmin.co.uk is verified in Resend
+(Ireland), Supabase sends through it as "Homestead
+<no-reply@mail.williamsadmin.co.uk>", and the Homestead design is on all
+five login emails.
