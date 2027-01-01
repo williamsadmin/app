@@ -30,15 +30,28 @@ export function privateIp(ip) {
   const v4 = ip.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
   if (v4) {
     const [a, b] = [Number(v4[1]), Number(v4[2])];
+    const c = Number(v4[3]);
     return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
+      (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224 ||
+      (a === 192 && b === 0 && (c === 0 || c === 2)) || (a === 198 && (b === 18 || b === 19)) ||
+      (a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113);
   }
   const v6 = ip.toLowerCase().replace(/^\[|\]$/g, '');
   if (v6.includes(':')) {
-    if (v6 === '::1' || v6 === '::') return true;
-    if (/^(fc|fd|fe8|fe9|fea|feb)/.test(v6)) return true;
-    const mapped = v6.match(/::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-    if (mapped) return privateIp(mapped[1]);
+    // An IPv4 address inside IPv6 (::ffff:7f00:1 is 127.0.0.1): check the IPv4 part.
+    const dotted = v6.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+    if (dotted) return privateIp(dotted[1]);
+    const hex = v6.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+    if (hex) {
+      const hi = parseInt(hex[1], 16), lo = parseInt(hex[2], 16);
+      return privateIp(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+    }
+    // Anything else starting :: (loopback, unspecified, old IPv4-compatible
+    // forms), unique-local, link- and site-local, multicast, and the ranges
+    // that carry an IPv4 address inside (NAT64 64:ff9b::, 6to4 2002::).
+    if (v6.startsWith('::')) return true;
+    if (/^(fc|fd|fe[89a-f]|ff)/.test(v6)) return true;
+    if (v6.startsWith('64:ff9b:') || v6.startsWith('2002:')) return true;
   }
   return false;
 }
