@@ -206,9 +206,10 @@ begin
   update keeper_prefs set default_flock = user_id, updated_at = now()
    where (user_id = them and default_flock = me) or (user_id = me and default_flock = them);
   -- Wishlists each has sent the other stop showing in their Wishlists.
-  delete from wishlist_followers f using wishlists w
-   where f.list_id = w.id
-     and ((w.owner_id = me and f.user_id = them) or (w.owner_id = them and f.user_id = me));
+  delete from wishlist_followers wf using wishlists w
+   where wf.list_id = w.id
+     and ((w.owner_id = me and wf.user_id = them)
+       or (w.owner_id = them and wf.user_id = me));
   delete from homestead_friends where id = p_id;
   return stopped;
 end;
