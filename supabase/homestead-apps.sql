@@ -351,7 +351,7 @@ declare
   my_email text;
   todo_on boolean; gift_on boolean;
 begin
-  if p_secret is null or p_secret <> (select value from homestead_config where key = 'notify_secret') then
+  if p_secret is null or p_secret is distinct from (select value from homestead_config where key = 'notify_secret') then
     raise exception 'Not allowed';
   end if;
 

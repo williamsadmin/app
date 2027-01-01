@@ -117,7 +117,7 @@ declare
   my_email text;
   todo_on boolean; gift_on boolean;
 begin
-  if p_secret is null or p_secret <> (select value from homestead_config where key = 'notify_secret') then
+  if p_secret is null or p_secret is distinct from (select value from homestead_config where key = 'notify_secret') then
     raise exception 'Not allowed';
   end if;
 
@@ -252,7 +252,7 @@ grant execute on function homestead_take_notifications(text, timestamptz) to ano
 create or replace function homestead_forget_push_token(p_secret text, p_token text)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  if p_secret is null or p_secret <> (select value from homestead_config where key = 'notify_secret') then
+  if p_secret is null or p_secret is distinct from (select value from homestead_config where key = 'notify_secret') then
     raise exception 'Not allowed';
   end if;
   update homestead_devices set push_token = null where push_token = p_token;

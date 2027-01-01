@@ -39,7 +39,7 @@ create or replace function homestead_urgent_tokens(p_secret text)
 returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 begin
-  if p_secret is null or p_secret <> (select value from homestead_config where key = 'notify_secret') then
+  if p_secret is null or p_secret is distinct from (select value from homestead_config where key = 'notify_secret') then
     raise exception 'Not allowed';
   end if;
   return coalesce((

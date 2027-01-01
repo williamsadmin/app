@@ -497,7 +497,7 @@ declare
   my_email text;
   todo_on boolean; gift_on boolean;
 begin
-  if p_secret is null or p_secret <> (select value from homestead_config where key = 'notify_secret') then
+  if p_secret is null or p_secret is distinct from (select value from homestead_config where key = 'notify_secret') then
     raise exception 'Not allowed';
   end if;
 
@@ -632,7 +632,7 @@ grant execute on function homestead_take_notifications(text, timestamptz) to ano
 create or replace function homestead_forget_push_token(p_secret text, p_token text)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  if p_secret is null or p_secret <> (select value from homestead_config where key = 'notify_secret') then
+  if p_secret is null or p_secret is distinct from (select value from homestead_config where key = 'notify_secret') then
     raise exception 'Not allowed';
   end if;
   update homestead_devices set push_token = null where push_token = p_token;
@@ -1121,7 +1121,7 @@ declare
   my_email text;
   todo_on boolean; gift_on boolean;
 begin
-  if p_secret is null or p_secret <> (select value from homestead_config where key = 'notify_secret') then
+  if p_secret is null or p_secret is distinct from (select value from homestead_config where key = 'notify_secret') then
     raise exception 'Not allowed';
   end if;
 
@@ -1460,6 +1460,10 @@ begin
   -- Whoever was using the other's smallholding in Keeper goes back to their own.
   update keeper_prefs set default_flock = user_id, updated_at = now()
    where (user_id = them and default_flock = me) or (user_id = me and default_flock = them);
+  -- Wishlists each has sent the other stop showing in their Wishlists.
+  delete from wishlist_followers f using wishlists w
+   where f.list_id = w.id
+     and ((w.owner_id = me and f.user_id = them) or (w.owner_id = them and f.user_id = me));
   delete from homestead_friends where id = p_id;
   return stopped;
 end;
@@ -1948,7 +1952,7 @@ declare
   todo_on boolean; gift_on boolean; keeper_on boolean;
   n_tom int; eggs_today int; flock uuid;
 begin
-  if p_secret is null or p_secret <> (select value from homestead_config where key = 'notify_secret') then
+  if p_secret is null or p_secret is distinct from (select value from homestead_config where key = 'notify_secret') then
     raise exception 'Not allowed';
   end if;
 
@@ -2550,7 +2554,7 @@ create or replace function homestead_urgent_tokens(p_secret text)
 returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 begin
-  if p_secret is null or p_secret <> (select value from homestead_config where key = 'notify_secret') then
+  if p_secret is null or p_secret is distinct from (select value from homestead_config where key = 'notify_secret') then
     raise exception 'Not allowed';
   end if;
   return coalesce((
@@ -2612,7 +2616,7 @@ create or replace function homestead_urgent_tokens(p_secret text)
 returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 begin
-  if p_secret is null or p_secret <> (select value from homestead_config where key = 'notify_secret') then
+  if p_secret is null or p_secret is distinct from (select value from homestead_config where key = 'notify_secret') then
     raise exception 'Not allowed';
   end if;
   return coalesce((
@@ -2656,7 +2660,7 @@ declare
   todo_on boolean; gift_on boolean; keeper_on boolean;
   eggs_today int; flock uuid;
 begin
-  if p_secret is null or p_secret <> (select value from homestead_config where key = 'notify_secret') then
+  if p_secret is null or p_secret is distinct from (select value from homestead_config where key = 'notify_secret') then
     raise exception 'Not allowed';
   end if;
 
@@ -2891,7 +2895,7 @@ declare
   todo_on boolean; gift_on boolean; keeper_on boolean;
   eggs_today int; flock uuid;
 begin
-  if p_secret is null or p_secret <> (select value from homestead_config where key = 'notify_secret') then
+  if p_secret is null or p_secret is distinct from (select value from homestead_config where key = 'notify_secret') then
     raise exception 'Not allowed';
   end if;
 
@@ -3434,7 +3438,7 @@ begin
   if m.id is null then raise exception 'That game has gone'; end if;
   select * into t from tournaments where id = m.tournament_id;
   role := tournament_role(m.tournament_id);
-  if auth.uid() not in (m.home_id, m.away_id) and role is distinct from 'organiser' then
+  if (auth.uid() in (m.home_id, m.away_id)) is not true and role is distinct from 'organiser' then
     raise exception 'Only the two players (or the organiser) can put in the score';
   end if;
   if not tournament_valid_score(t.best_of, p_home, p_away) then
@@ -3446,10 +3450,10 @@ begin
     raise exception 'This result is agreed. Ask the organiser to change it';
   end if;
   update tournament_matches set home_score = p_home, away_score = p_away,
-         status = case when role = 'organiser' and auth.uid() not in (m.home_id, m.away_id) then 'confirmed' else 'submitted' end,
+         status = case when role = 'organiser' and (auth.uid() in (m.home_id, m.away_id)) is not true then 'confirmed' else 'submitted' end,
          submitted_by = auth.uid(), submitted_at = now(),
-         confirmed_by = case when role = 'organiser' and auth.uid() not in (m.home_id, m.away_id) then auth.uid() end,
-         confirmed_at = case when role = 'organiser' and auth.uid() not in (m.home_id, m.away_id) then now() end,
+         confirmed_by = case when role = 'organiser' and (auth.uid() in (m.home_id, m.away_id)) is not true then auth.uid() end,
+         confirmed_at = case when role = 'organiser' and (auth.uid() in (m.home_id, m.away_id)) is not true then now() end,
          dispute_note = null
    where id = p_match
   returning status into role;
@@ -3470,7 +3474,7 @@ begin
   role := tournament_role(m.tournament_id);
   if m.status not in ('submitted', 'disputed') then raise exception 'There''s no score waiting to be agreed'; end if;
   if m.submitted_by = auth.uid() then raise exception 'The other player has to agree it'; end if;
-  if auth.uid() not in (m.home_id, m.away_id) and role is distinct from 'organiser' then
+  if (auth.uid() in (m.home_id, m.away_id)) is not true and role is distinct from 'organiser' then
     raise exception 'Only the other player (or the organiser) can agree it';
   end if;
   update tournament_matches set
@@ -4177,7 +4181,7 @@ declare
   todo_on boolean; gift_on boolean; keeper_on boolean;
   eggs_today int; flock uuid;
 begin
-  if p_secret is null or p_secret <> (select value from homestead_config where key = 'notify_secret') then
+  if p_secret is null or p_secret is distinct from (select value from homestead_config where key = 'notify_secret') then
     raise exception 'Not allowed';
   end if;
 

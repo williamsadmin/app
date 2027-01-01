@@ -353,7 +353,7 @@ begin
   if m.id is null then raise exception 'That game has gone'; end if;
   select * into t from tournaments where id = m.tournament_id;
   role := tournament_role(m.tournament_id);
-  if auth.uid() not in (m.home_id, m.away_id) and role is distinct from 'organiser' then
+  if (auth.uid() in (m.home_id, m.away_id)) is not true and role is distinct from 'organiser' then
     raise exception 'Only the two players (or the organiser) can put in the score';
   end if;
   if not tournament_valid_score(t.best_of, p_home, p_away) then
@@ -365,10 +365,10 @@ begin
     raise exception 'This result is agreed. Ask the organiser to change it';
   end if;
   update tournament_matches set home_score = p_home, away_score = p_away,
-         status = case when role = 'organiser' and auth.uid() not in (m.home_id, m.away_id) then 'confirmed' else 'submitted' end,
+         status = case when role = 'organiser' and (auth.uid() in (m.home_id, m.away_id)) is not true then 'confirmed' else 'submitted' end,
          submitted_by = auth.uid(), submitted_at = now(),
-         confirmed_by = case when role = 'organiser' and auth.uid() not in (m.home_id, m.away_id) then auth.uid() end,
-         confirmed_at = case when role = 'organiser' and auth.uid() not in (m.home_id, m.away_id) then now() end,
+         confirmed_by = case when role = 'organiser' and (auth.uid() in (m.home_id, m.away_id)) is not true then auth.uid() end,
+         confirmed_at = case when role = 'organiser' and (auth.uid() in (m.home_id, m.away_id)) is not true then now() end,
          dispute_note = null
    where id = p_match
   returning status into role;
@@ -389,7 +389,7 @@ begin
   role := tournament_role(m.tournament_id);
   if m.status not in ('submitted', 'disputed') then raise exception 'There''s no score waiting to be agreed'; end if;
   if m.submitted_by = auth.uid() then raise exception 'The other player has to agree it'; end if;
-  if auth.uid() not in (m.home_id, m.away_id) and role is distinct from 'organiser' then
+  if (auth.uid() in (m.home_id, m.away_id)) is not true and role is distinct from 'organiser' then
     raise exception 'Only the other player (or the organiser) can agree it';
   end if;
   update tournament_matches set
