@@ -71,9 +71,12 @@ create trigger fuel_fillups_keep_owner before update on fuel_fillups for each ro
 drop policy if exists "fuel shares owner" on fuel_vehicle_shares;
 drop policy if exists "fuel shares see mine" on fuel_vehicle_shares;
 drop policy if exists "fuel shares leave" on fuel_vehicle_shares;
-create policy "fuel shares owner" on fuel_vehicle_shares for all
-  using (owner_id = auth.uid())
-  with check (owner_id = auth.uid() and exists (select 1 from fuel_vehicles v where v.id = vehicle_id and v.owner_id = auth.uid()));
+-- The owner sees and removes shares. Adding one (only with a friend) is in
+-- homestead-share.sql, with sharing from Home → Friends.
+drop policy if exists "fuel shares owner view" on fuel_vehicle_shares;
+drop policy if exists "fuel shares owner remove" on fuel_vehicle_shares;
+create policy "fuel shares owner view" on fuel_vehicle_shares for select using (owner_id = auth.uid());
+create policy "fuel shares owner remove" on fuel_vehicle_shares for delete using (owner_id = auth.uid());
 create policy "fuel shares see mine" on fuel_vehicle_shares for select
   using (accepted_user_id = auth.uid() or invited_email = lower(auth.jwt() ->> 'email'));
 create policy "fuel shares leave" on fuel_vehicle_shares for delete using (accepted_user_id = auth.uid());
