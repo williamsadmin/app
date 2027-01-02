@@ -23,6 +23,8 @@ Android app (Google Play testing). Changes reach them in two steps.
 2. iOS: Actions → iOS build → Run workflow with "Also send to external
    testers" **ticked** (and What to Test notes). It builds from `main` and
    goes to internal and external testers.
+   Use the newest Macs (`macos-26`, the default) for external builds. Only
+   fall back to `macos-15-intel` if GitHub has no `macos-26` Macs free.
 3. Android: Actions → Android build → Run workflow. It builds from `main`
    and goes to Google Play's internal testing (the testers' list).
 
